@@ -1,0 +1,137 @@
+name: Build Droidspaces APK
+
+on:
+  push:
+    branches: [droidspaces-build]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: droidspaces-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TZ: Asia/Shanghai
+  FLUTTER_VERSION: 3.47.7
+  GRADLE_VERSION: 9.3.1
+  DSH_MAVEN_MIRRORS: "0"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Apply Droidspaces changes
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/dN52AMgk6l"
+          echo "aa0c1bbb317e2a07877b9463610f4f3cc5d2d2be30bfb7bafa5f314800e189c3  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/droidspaces-patch.tar.gz -C .
+          python3 app/tool/l10n_merge.py
+          git status --short
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager_bin="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager_bin" ]; then
+            sdkmanager_bin="$(command -v sdkmanager)"
+          fi
+          yes | "$sdkmanager_bin" --licenses >/dev/null || true
+          "$sdkmanager_bin" "platform-tools" "platforms;android-36" "platforms;android-35" "platforms;android-34" "build-tools;36.0.0" "cmake;3.22.1" "ndk;28.2.13676358"
+          {
+            echo "ANDROID_HOME=$sdk_root"
+            echo "ANDROID_SDK_ROOT=$sdk_root"
+            echo "ANDROID_NDK_HOME=$sdk_root/ndk/28.2.13676358"
+          } >> "$GITHUB_ENV"
+
+      - name: Prepare Flutter and Android project
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile
+          printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > android/local.properties
+
+      - name: Stage runtime bundle from the official v2.0.0 APK
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/dsh-official
+          mkdir -p /tmp/dsh-official runtime/out/arm64-v8a/assets/runtime runtime/out/arm64-v8a/jniLibs/arm64-v8a
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/dsh-official.apk "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v2.0.0/dsh-go-2.0.0-arm64.apk"
+          unzip -q /tmp/dsh-official.apk \
+            'assets/runtime/*' \
+            'lib/arm64-v8a/libproot.so' \
+            'lib/arm64-v8a/libproot-loader.so' \
+            'lib/arm64-v8a/libtalloc.so' \
+            'lib/arm64-v8a/libandroid-shmem.so' \
+            -d /tmp/dsh-official
+          cp -a /tmp/dsh-official/assets/runtime/. runtime/out/arm64-v8a/assets/runtime/
+          cp -a /tmp/dsh-official/lib/arm64-v8a/*.so runtime/out/arm64-v8a/jniLibs/arm64-v8a/
+          python3 -I tooling/check_runtime_bundle.py arm64
+
+      - name: Build release APK
+        run: |
+          set -euo pipefail
+          bash tooling/build-apk.sh --release --no-companion --build-name 2.0.0-droidspaces
+          test -f app/build/app/outputs/flutter-apk/app-arm64-release.apk
+
+      - name: Save patched source on branch droidspaces
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "feat(android): add Droidspaces settings entry and patched DSH installer"
+            git push --force origin HEAD:droidspaces
+          fi
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/app/outputs/flutter-apk/app-arm64-release.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk
+          (cd dist && sha256sum dsh-go-2.0.0-droidspaces-arm64.apk > dsh-go-2.0.0-droidspaces-arm64.apk.sha256)
+          cat dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256
+          tag="droidspaces-build"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256 --clobber
+          else
+            gh release create "$tag" dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256 \
+              --prerelease \
+              --title "DSH Go 2.0.0 Droidspaces build" \
+              --notes "Custom arm64 build with the Droidspaces settings page and patched DSH installer. Debug-signed; uninstall an official DSH Go build with a different signature before installing."
+          fi
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dsh-go-droidspaces-arm64
+          path: |
+            dist/dsh-go-2.0.0-droidspaces-arm64.apk
+            dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256
+          retention-days: 14
