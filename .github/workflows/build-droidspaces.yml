@@ -33,7 +33,6 @@ jobs:
           curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/dN52AMgk6l"
           echo "aa0c1bbb317e2a07877b9463610f4f3cc5d2d2be30bfb7bafa5f314800e189c3  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
           tar -xzf /tmp/droidspaces-patch.tar.gz -C .
-          python3 app/tool/l10n_merge.py
           git status --short
 
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
@@ -72,6 +71,7 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get --enforce-lockfile
+          python3 tool/l10n_merge.py
           printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > android/local.properties
 
       - name: Stage runtime bundle from the official v2.0.0 APK
