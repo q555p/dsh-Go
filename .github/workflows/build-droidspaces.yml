@@ -91,12 +91,6 @@ jobs:
           cp -a /tmp/dsh-official/lib/arm64-v8a/*.so runtime/out/arm64-v8a/jniLibs/arm64-v8a/
           python3 -I tooling/check_runtime_bundle.py arm64
 
-      - name: Build release APK
-        run: |
-          set -euo pipefail
-          bash tooling/build-apk.sh --release --no-companion --build-name 2.0.0-droidspaces
-          test -f app/build/app/outputs/flutter-apk/app-arm64-release.apk
-
       - name: Save patched source on branch droidspaces
         run: |
           set -euo pipefail
@@ -105,8 +99,14 @@ jobs:
           git add -A
           if ! git diff --cached --quiet; then
             git commit -m "feat(android): add Droidspaces settings entry and patched DSH installer"
-            git push --force origin HEAD:droidspaces
+            git push --force origin HEAD:refs/heads/droidspaces
           fi
+
+      - name: Build release APK
+        run: |
+          set -euo pipefail
+          bash tooling/build-apk.sh --release --no-companion --build-name 2.0.0-droidspaces
+          test -f app/build/app/outputs/flutter-apk/app-arm64-release.apk
 
       - name: Publish release asset
         env:
