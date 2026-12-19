@@ -30,8 +30,8 @@ jobs:
       - name: Apply Droidspaces changes
         run: |
           set -euo pipefail
-          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/duW9PXQDmM"
-          echo "02456cc48ece754fd0356922fa81458ddf992910d0b1d489e6b7760df393a07f  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/zM07PcJiX9"
+          echo "48f94dd51a77bd07b058aa9b44e47e9823976d00273bed16a2eeb4aa47cd01de  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
           tar -xzf /tmp/droidspaces-patch.tar.gz -C .
           git status --short
 
@@ -104,7 +104,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "fix(android): accept symlink archive entries and fix side signing"
+            git commit -m "fix(android): accept symlink tar entries, retry token, and fix side signing"
             git push --force origin HEAD:refs/heads/droidspaces
           fi
 
@@ -124,7 +124,7 @@ jobs:
           (cd dist && sha256sum dsh-go-2.0.0-droidspaces-arm64.apk > dsh-go-2.0.0-droidspaces-arm64.apk.sha256)
           cat dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256
           tag="droidspaces-build"
-          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds now use a fixed signing key (uninstall the prior DSH Go 测试 once before installing this build)."
+          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; token read now retries while the service boots; side builds now use a fixed signing key (uninstall the prior DSH Go 测试 once before installing this build)."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256 --clobber
             gh release edit "$tag" --notes "$notes"
