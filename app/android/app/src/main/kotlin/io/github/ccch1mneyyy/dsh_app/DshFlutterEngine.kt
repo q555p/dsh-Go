@@ -5,6 +5,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
+import io.github.ccch1mneyyy.dsh_app.droidspaces.DroidspacesPlugin
 import io.github.ccch1mneyyy.dsh_app.files.FilesPlugin
 import io.github.ccch1mneyyy.dsh_app.links.LinksPlugin
 import io.github.ccch1mneyyy.dsh_app.notify.NotifyPlugin
@@ -36,6 +37,7 @@ object DshFlutterEngine {
             engine.plugins.add(VoicePlugin())
             engine.plugins.add(SharePlugin())
             engine.plugins.add(ShortcutsPlugin())
+            engine.plugins.add(DroidspacesPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.diagnostics.DiagnosticsPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.media.MediaPlugin())
             engine.plugins.add(io.github.ccch1mneyyy.dsh_app.media.MediaVideoPlugin())

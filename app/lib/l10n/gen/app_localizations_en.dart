@@ -10692,6 +10692,235 @@ class L10nEn extends L10n {
       'Stored in memory only (cleared on restart; new captures overwrite old ones). Included only when you manually ask AI to diagnose or export a ZIP; clearing doesn’t remove exported files.';
 
   @override
+  String get droidspacesTitle => 'Droidspaces containers';
+
+  @override
+  String get droidspacesEntryHint => 'Run patched DSH in an installed Droidspaces container';
+
+  @override
+  String get droidspacesSubtitle =>
+      'Scan installed containers, pick one, and side-load dsh-Go\'s patched DSH engine. No new container is created.';
+
+  @override
+  String get droidspacesSearchKw => 'Droidspaces,container,engine,side-load,SSH';
+
+  @override
+  String get droidspacesEnvTitle => 'Environment';
+
+  @override
+  String get droidspacesRoot => 'Root access';
+
+  @override
+  String get droidspacesRootChecking => 'Checking…';
+
+  @override
+  String get droidspacesRootOk => 'Granted';
+
+  @override
+  String get droidspacesRootDenied => 'Not granted';
+
+  @override
+  String get droidspacesScriptFailed => 'Could not write the helper script';
+
+  @override
+  String get droidspacesRefresh => 'Re-check and scan';
+
+  @override
+  String get droidspacesEnvFooter =>
+      'Requires Root (SukiSU / KernelSU) and /data/local/Droidspaces. The container engine script runs in a root shell.';
+
+  @override
+  String get droidspacesContainersTitle => 'Pick a container';
+
+  @override
+  String get droidspacesContainersFooter =>
+      'Lists installed containers (Containers/*/container.config), including stopped ones.';
+
+  @override
+  String get droidspacesScanning => 'Scanning installed containers…';
+
+  @override
+  String droidspacesScanSummary(int count) {
+    return 'Found $count installed containers';
+  }
+
+  @override
+  String get droidspacesEmpty => 'No installed Droidspaces containers';
+
+  @override
+  String get droidspacesEmptyHint => 'Install a container in Droidspaces first, then scan again';
+
+  @override
+  String get droidspacesRunning => 'running';
+
+  @override
+  String get droidspacesStopped => 'stopped';
+
+  @override
+  String get droidspacesEngineYes => 'engine installed';
+
+  @override
+  String get droidspacesEnginePartial => 'engine partial';
+
+  @override
+  String get droidspacesEngineUnknown => 'engine unknown';
+
+  @override
+  String get droidspacesEngineNo => 'engine missing';
+
+  @override
+  String get droidspacesInstallTitle => 'Install patched DSH';
+
+  @override
+  String get droidspacesInstallFooter =>
+      'On first use the bundled runtime is unpacked to /data/local/tmp/dsh-go-app. Containers not on host networking are switched to net_mode=host (container.config is backed up first) because DSH listens on 127.0.0.1 only.';
+
+  @override
+  String get droidspacesPortLabel => 'DSH port';
+
+  @override
+  String get droidspacesPortHint => 'DSH listen port inside the container, default 3080';
+
+  @override
+  String get droidspacesSshPortLabel => 'SSH port';
+
+  @override
+  String get droidspacesSshPortHint => 'Loopback SSH port for dsh-Go\'s attach-only mode, default 8022';
+
+  @override
+  String get droidspacesHostNet => 'Switch to host networking';
+
+  @override
+  String get droidspacesHostNetHint =>
+      'If the container is not on host networking, set net_mode=host and restart it before installing';
+
+  @override
+  String get droidspacesPreview => 'Preview install (dry-run)';
+
+  @override
+  String get droidspacesPreviewHint => 'Checks the archive and container without writing';
+
+  @override
+  String get droidspacesInstall => 'Install patched DSH';
+
+  @override
+  String get droidspacesInstallHint => 'Write the engine layer into the chosen container and enable dsh-go.service';
+
+  @override
+  String get droidspacesInvalidPort => 'Port must be a number from 1 to 65535';
+
+  @override
+  String get droidspacesBusy => 'Another operation is running…';
+
+  @override
+  String get droidspacesPreviewDone => 'Preview finished';
+
+  @override
+  String get droidspacesInstallDone => 'Install finished';
+
+  @override
+  String droidspacesFailed(int code) {
+    return 'Failed (exit code $code)';
+  }
+
+  @override
+  String get droidspacesAfterTitle => 'Run and connect';
+
+  @override
+  String get droidspacesAfterFooter =>
+      'After installing, read the login token and save a loopback SSH host in dsh-Go Remote using attach-only mode. Turn off Local engine › Start automatically on app open to avoid a port conflict.';
+
+  @override
+  String get droidspacesToken => 'DSH login token';
+
+  @override
+  String get droidspacesTokenHint => 'Read from /run/dsh-go/web.log in the container; tap to copy';
+
+  @override
+  String get droidspacesTokenCopied => 'Login token copied';
+
+  @override
+  String get droidspacesAddHost => 'Add as dsh-Go SSH host';
+
+  @override
+  String get droidspacesAddHostHint =>
+      'Enable loopback sshd in the container, set a random root password, and save an attach-only host';
+
+  @override
+  String droidspacesAddHostDone(String name, int port) {
+    return 'Saved SSH host \"$name\" (127.0.0.1:$port, attach-only)';
+  }
+
+  @override
+  String get droidspacesStatus => 'Show container and engine status';
+
+  @override
+  String get droidspacesStatusHint => 'systemd unit, health check and container state';
+
+  @override
+  String get droidspacesStart => 'Start container';
+
+  @override
+  String get droidspacesRestart => 'Restart container';
+
+  @override
+  String get droidspacesStop => 'Stop container';
+
+  @override
+  String droidspacesActionDone(String action) {
+    return '$action finished';
+  }
+
+  @override
+  String get droidspacesLogTitle => 'Output';
+
+  @override
+  String get droidspacesCopyLog => 'Copy output';
+
+  @override
+  String get droidspacesLogCopied => 'Output copied';
+
+  @override
+  String get droidspacesCopyEmpty => 'Nothing to copy';
+
+  @override
+  String get droidspacesSelectFirst => 'Pick a container first';
+
+  @override
+  String get droidspacesRootRequired => 'Root access required: grant this app in SukiSU / KernelSU and retry';
+
+  @override
+  String get droidspacesArchiveMissing => 'Bundled runtime asset is missing from this build';
+
+  @override
+  String get droidspacesSshFailed => 'Could not enable SSH; make sure openssh-server is installed inside the container';
+
+  @override
+  String get droidspacesPasswordFailed => 'Could not set the container root password';
+
+  @override
+  String get droidspacesHostSaveFailed => 'Could not save the SSH host';
+
+  @override
+  String get droidspacesTokenRequired => 'Read the DSH login token before adding the SSH host';
+
+  @override
+  String get droidspacesPlatformUnsupported => 'This feature is Android only';
+
+  @override
+  String get droidspacesOneTap => 'Install and connect';
+
+  @override
+  String get droidspacesOneTapHint =>
+      'Installs patched DSH, starts the service and connects a loopback SSH host (attach-only).';
+
+  @override
+  String get droidspacesUseLegacy => 'Use the original on-device runtime';
+
+  @override
+  String get droidspacesUseRemote => 'Use a remote host';
+
+  @override
   String get engineNewChatDefaultsLast => 'New chat defaults (last choice)';
 
   @override

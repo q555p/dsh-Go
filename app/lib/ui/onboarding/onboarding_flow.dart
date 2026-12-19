@@ -39,6 +39,7 @@ class OnboardingFlow extends StatefulWidget {
     this.onRemote,
     this.onLocal,
     this.onTavern,
+    this.onDroidspacesDone,
     this.onSlimDone,
     this.onAppearanceDone,
     this.onAccessDone,
@@ -65,6 +66,9 @@ class OnboardingFlow extends StatefulWidget {
 
   /// Picked 和角色聊天: 酒馆, with nothing installed and no key asked for yet.
   final VoidCallback? onTavern;
+
+  /// Android first run: Droidspaces container setup installed and connected.
+  final VoidCallback? onDroidspacesDone;
 
   /// Past 要精简一点吗 (完整, or 精简 and what to put away).
   final VoidCallback? onSlimDone;
@@ -105,6 +109,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         onRemote: widget.onRemote,
         onLocal: widget.onLocal,
         onTavern: widget.onTavern,
+        onDroidspacesDone: widget.onDroidspacesDone,
       ),
       OnboardingStep.slim => SlimStepPage(onDone: widget.onSlimDone ?? () {}),
       OnboardingStep.appearance => AppearanceStepPage(onDone: widget.onAppearanceDone ?? () {}),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,6 +18,7 @@ import '../engine/log_view.dart';
 import '../shell/adaptive/adaptive_layout.dart' show WindowClass;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import 'droidspaces_setup_page.dart';
 import 'onboarding_scaffold.dart';
 import 'runtime_choice.dart';
 import 'setup_progress.dart';
@@ -45,6 +47,7 @@ class RuntimeSetupPage extends ConsumerStatefulWidget {
     this.onRemote,
     this.onLocal,
     this.onTavern,
+    this.onDroidspacesDone,
     this.waiting = false,
     this.leading,
   });
@@ -66,6 +69,10 @@ class RuntimeSetupPage extends ConsumerStatefulWidget {
   /// 和角色聊天 in the choice (first run): 酒馆 without the runtime.
   final VoidCallback? onTavern;
 
+  /// Android first run: finish onboarding after the Droidspaces setup page has
+  /// installed and connected the container host.
+  final VoidCallback? onDroidspacesDone;
+
   /// Set up while unpacking and done with it: the progress says it will go
   /// on by itself (and, when it can, that a notification will say so).
   final bool waiting;
@@ -85,6 +92,10 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
 
   /// The person picked 「本机」 (or nothing was asked): leaves the choice.
   bool _installRequested = false;
+
+  /// Android first run: the person explicitly asked for the original proot
+  /// runtime choice instead of the automatic Droidspaces scan.
+  bool _legacyChoice = false;
 
   /// Asks where DSH runs before installing.
   bool get _asks => widget.choose && widget.onRemote != null;
@@ -160,6 +171,20 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
     final view = _viewFor(state, launchFailed: ref.watch(runtimeInstallProvider));
     if (view == _SetupView.done) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleFinish());
+    }
+    // Android first run: automatically scan installed Droidspaces containers
+    // instead of starting the old proot runtime choice/install path.
+    final droidspacesFirst = _asks &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        widget.onDroidspacesDone != null &&
+        !_legacyChoice;
+    if (droidspacesFirst) {
+      return DroidspacesSetupPage(
+        key: const ValueKey('droidspaces-onboarding'),
+        onDone: widget.onDroidspacesDone!,
+        onRemote: widget.onRemote,
+        onLegacy: () => setState(() => _legacyChoice = true),
+      );
     }
     // Choosing → installing slides forward like a step of its own.
     return OnboardingSwitcher(

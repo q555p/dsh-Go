@@ -83,6 +83,7 @@ enum SettingsPageId {
   phoneUnlocks,
   systemActions,
   linuxEnvironment,
+  droidspaces,
   webSearch,
   media,
   plugins,
@@ -453,6 +454,14 @@ final _pages = <SettingsPageMeta>[
     freq: Freq.low,
     links: const ['linux'],
     ohosOnly: true,
+  ),
+  SettingsPageMeta(
+    SettingsPageId.droidspaces,
+    title: (l) => l.droidspacesTitle,
+    group: _abilities,
+    keywords: (l) => l.droidspacesSearchKw,
+    freq: Freq.low,
+    androidOnly: true,
   ),
   SettingsPageMeta(
     SettingsPageId.phoneAppRules,

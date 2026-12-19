@@ -6122,6 +6122,108 @@
   "systemImePermissionsHint": "按需配置特权通道即可，不用专门为诊断开；原有授权也不代表同意本次采集。",
   "systemImeClear": "清除证据并取消采集",
   "systemImeMemory": "证据只放内存、重启即清，新采集会覆盖旧的。仅在手动「让 AI 看诊断」或导出 ZIP 时附带；清除不影响已导出的文件。",
+  "droidspacesTitle": "Droidspaces 容器",
+  "droidspacesEntryHint": "复用已安装的 Droidspaces 容器运行打补丁 DSH",
+  "droidspacesSubtitle": "扫描已安装的容器，选择一个后自动侧载 dsh-Go 的打补丁 DSH 引擎；不会新建容器。",
+  "droidspacesSearchKw": "Droidspaces,容器,引擎,侧载,SSH",
+  "droidspacesEnvTitle": "环境",
+  "droidspacesRoot": "Root 权限",
+  "droidspacesRootChecking": "检测中…",
+  "droidspacesRootOk": "已授权",
+  "droidspacesRootDenied": "未授权",
+  "droidspacesScriptFailed": "脚本写入失败",
+  "droidspacesRefresh": "重新检测并扫描",
+  "droidspacesEnvFooter": "需要 Root（SukiSU / KernelSU）和 /data/local/Droidspaces。容器引擎脚本会通过 root shell 执行。",
+  "droidspacesContainersTitle": "选择容器",
+  "droidspacesContainersFooter": "只列出已安装的容器（Containers/*/container.config），包括已停止的容器。",
+  "droidspacesScanning": "正在扫描已安装容器…",
+  "droidspacesScanSummary": "发现 {count} 个已安装容器",
+  "@droidspacesScanSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "droidspacesEmpty": "未发现已安装的 Droidspaces 容器",
+  "droidspacesEmptyHint": "先在 Droidspaces 中安装一个容器，再回来刷新扫描",
+  "droidspacesRunning": "运行中",
+  "droidspacesStopped": "已停止",
+  "droidspacesEngineYes": "引擎已装",
+  "droidspacesEnginePartial": "引擎部分",
+  "droidspacesEngineUnknown": "引擎未知",
+  "droidspacesEngineNo": "引擎未装",
+  "droidspacesInstallTitle": "安装打补丁 DSH",
+  "droidspacesInstallFooter": "首次使用会从安装包释放内置 runtime 到 /data/local/tmp/dsh-go-app。非 Host 网络会被切换为 net_mode=host（先备份 container.config），因为 DSH 只监听 127.0.0.1。",
+  "droidspacesPortLabel": "DSH 端口",
+  "droidspacesPortHint": "容器内 DSH 监听端口，默认 3080",
+  "droidspacesSshPortLabel": "SSH 端口",
+  "droidspacesSshPortHint": "dsh-Go 只连接模式使用的本机回环 SSH 端口，默认 8022",
+  "droidspacesHostNet": "切换为 Host 网络",
+  "droidspacesHostNetHint": "容器不是 host 网络时，安装前自动把 net_mode 改为 host 并重启容器",
+  "droidspacesPreview": "预演安装（dry-run）",
+  "droidspacesPreviewHint": "只检查归档与容器，不写入",
+  "droidspacesInstall": "安装打补丁 DSH",
+  "droidspacesInstallHint": "把引擎层写入所选容器并启用 dsh-go.service",
+  "droidspacesInvalidPort": "端口必须是 1–65535 的数字",
+  "droidspacesBusy": "有操作正在进行…",
+  "droidspacesPreviewDone": "预演完成",
+  "droidspacesInstallDone": "安装完成",
+  "droidspacesFailed": "失败（退出码 {code}）",
+  "@droidspacesFailed": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "droidspacesAfterTitle": "运行与接入",
+  "droidspacesAfterFooter": "安装完成后可读取登录令牌，并把本机回环 SSH 主机自动写入 dsh-Go 的「远程主机」，使用「只连接」模式。建议关闭 本机引擎 › 打开 App 时自动启动，避免抢占端口。",
+  "droidspacesToken": "DSH 登录令牌",
+  "droidspacesTokenHint": "从容器内 /run/dsh-go/web.log 读取；点按复制",
+  "droidspacesTokenCopied": "已复制登录令牌",
+  "droidspacesAddHost": "添加为 dsh-Go SSH 主机",
+  "droidspacesAddHostHint": "启用容器内回环 sshd、设置随机 root 密码，并保存「只连接」主机",
+  "droidspacesAddHostDone": "已保存 SSH 主机「{name}」（127.0.0.1:{port}，只连接）",
+  "@droidspacesAddHostDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "droidspacesStatus": "查看容器与引擎状态",
+  "droidspacesStatusHint": "systemd 单元、健康检查和容器运行状态",
+  "droidspacesStart": "启动容器",
+  "droidspacesRestart": "重启容器",
+  "droidspacesStop": "停止容器",
+  "droidspacesActionDone": "{action} 完成",
+  "@droidspacesActionDone": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "droidspacesLogTitle": "输出",
+  "droidspacesCopyLog": "复制输出",
+  "droidspacesLogCopied": "已复制输出",
+  "droidspacesCopyEmpty": "没有可复制的内容",
+  "droidspacesSelectFirst": "请先选择一个容器",
+  "droidspacesRootRequired": "需要 Root 权限：请在 SukiSU / KernelSU 中授权本应用后重试",
+  "droidspacesArchiveMissing": "安装包缺少内置运行时资产",
+  "droidspacesSshFailed": "启用 SSH 失败，请确认容器内已安装 openssh-server",
+  "droidspacesPasswordFailed": "设置容器 root 密码失败",
+  "droidspacesHostSaveFailed": "保存 SSH 主机失败",
+  "droidspacesTokenRequired": "请先读取到 DSH 登录令牌，再添加 SSH 主机",
+  "droidspacesPlatformUnsupported": "此功能仅在 Android 上可用",
+  "droidspacesOneTap": "一键安装并连接",
+  "droidspacesOneTapHint": "自动安装打补丁 DSH、启动服务并接入本机 SSH 主机（只连接）。",
+  "droidspacesUseLegacy": "使用原生本机运行环境",
+  "droidspacesUseRemote": "改用远程主机",
   "engineNewChatDefaultsLast": "新对话默认（上次选择）",
   "engineNewChatDefaultsFixed": "新对话默认（固定）",
   "engineNewChatUseLast": "沿用上次",

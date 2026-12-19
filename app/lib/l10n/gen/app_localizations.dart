@@ -18810,6 +18810,432 @@ abstract class L10n {
   /// **'证据只放内存、重启即清，新采集会覆盖旧的。仅在手动「让 AI 看诊断」或导出 ZIP 时附带；清除不影响已导出的文件。'**
   String get systemImeMemory;
 
+  /// No description provided for @droidspacesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'Droidspaces 容器'**
+  String get droidspacesTitle;
+
+  /// No description provided for @droidspacesEntryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'复用已安装的 Droidspaces 容器运行打补丁 DSH'**
+  String get droidspacesEntryHint;
+
+  /// No description provided for @droidspacesSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描已安装的容器，选择一个后自动侧载 dsh-Go 的打补丁 DSH 引擎；不会新建容器。'**
+  String get droidspacesSubtitle;
+
+  /// No description provided for @droidspacesSearchKw.
+  ///
+  /// In zh, this message translates to:
+  /// **'Droidspaces,容器,引擎,侧载,SSH'**
+  String get droidspacesSearchKw;
+
+  /// No description provided for @droidspacesEnvTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'环境'**
+  String get droidspacesEnvTitle;
+
+  /// No description provided for @droidspacesRoot.
+  ///
+  /// In zh, this message translates to:
+  /// **'Root 权限'**
+  String get droidspacesRoot;
+
+  /// No description provided for @droidspacesRootChecking.
+  ///
+  /// In zh, this message translates to:
+  /// **'检测中…'**
+  String get droidspacesRootChecking;
+
+  /// No description provided for @droidspacesRootOk.
+  ///
+  /// In zh, this message translates to:
+  /// **'已授权'**
+  String get droidspacesRootOk;
+
+  /// No description provided for @droidspacesRootDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'未授权'**
+  String get droidspacesRootDenied;
+
+  /// No description provided for @droidspacesScriptFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'脚本写入失败'**
+  String get droidspacesScriptFailed;
+
+  /// No description provided for @droidspacesRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新检测并扫描'**
+  String get droidspacesRefresh;
+
+  /// No description provided for @droidspacesEnvFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要 Root（SukiSU / KernelSU）和 /data/local/Droidspaces。容器引擎脚本会通过 root shell 执行。'**
+  String get droidspacesEnvFooter;
+
+  /// No description provided for @droidspacesContainersTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择容器'**
+  String get droidspacesContainersTitle;
+
+  /// No description provided for @droidspacesContainersFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'只列出已安装的容器（Containers/*/container.config），包括已停止的容器。'**
+  String get droidspacesContainersFooter;
+
+  /// No description provided for @droidspacesScanning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在扫描已安装容器…'**
+  String get droidspacesScanning;
+
+  /// No description provided for @droidspacesScanSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现 {count} 个已安装容器'**
+  String droidspacesScanSummary(int count);
+
+  /// No description provided for @droidspacesEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'未发现已安装的 Droidspaces 容器'**
+  String get droidspacesEmpty;
+
+  /// No description provided for @droidspacesEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'先在 Droidspaces 中安装一个容器，再回来刷新扫描'**
+  String get droidspacesEmptyHint;
+
+  /// No description provided for @droidspacesRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行中'**
+  String get droidspacesRunning;
+
+  /// No description provided for @droidspacesStopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停止'**
+  String get droidspacesStopped;
+
+  /// No description provided for @droidspacesEngineYes.
+  ///
+  /// In zh, this message translates to:
+  /// **'引擎已装'**
+  String get droidspacesEngineYes;
+
+  /// No description provided for @droidspacesEnginePartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'引擎部分'**
+  String get droidspacesEnginePartial;
+
+  /// No description provided for @droidspacesEngineUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'引擎未知'**
+  String get droidspacesEngineUnknown;
+
+  /// No description provided for @droidspacesEngineNo.
+  ///
+  /// In zh, this message translates to:
+  /// **'引擎未装'**
+  String get droidspacesEngineNo;
+
+  /// No description provided for @droidspacesInstallTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装打补丁 DSH'**
+  String get droidspacesInstallTitle;
+
+  /// No description provided for @droidspacesInstallFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次使用会从安装包释放内置 runtime 到 /data/local/tmp/dsh-go-app。非 Host 网络会被切换为 net_mode=host（先备份 container.config），因为 DSH 只监听 127.0.0.1。'**
+  String get droidspacesInstallFooter;
+
+  /// No description provided for @droidspacesPortLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'DSH 端口'**
+  String get droidspacesPortLabel;
+
+  /// No description provided for @droidspacesPortHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'容器内 DSH 监听端口，默认 3080'**
+  String get droidspacesPortHint;
+
+  /// No description provided for @droidspacesSshPortLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'SSH 端口'**
+  String get droidspacesSshPortLabel;
+
+  /// No description provided for @droidspacesSshPortHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'dsh-Go 只连接模式使用的本机回环 SSH 端口，默认 8022'**
+  String get droidspacesSshPortHint;
+
+  /// No description provided for @droidspacesHostNet.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换为 Host 网络'**
+  String get droidspacesHostNet;
+
+  /// No description provided for @droidspacesHostNetHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'容器不是 host 网络时，安装前自动把 net_mode 改为 host 并重启容器'**
+  String get droidspacesHostNetHint;
+
+  /// No description provided for @droidspacesPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'预演安装（dry-run）'**
+  String get droidspacesPreview;
+
+  /// No description provided for @droidspacesPreviewHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只检查归档与容器，不写入'**
+  String get droidspacesPreviewHint;
+
+  /// No description provided for @droidspacesInstall.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装打补丁 DSH'**
+  String get droidspacesInstall;
+
+  /// No description provided for @droidspacesInstallHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'把引擎层写入所选容器并启用 dsh-go.service'**
+  String get droidspacesInstallHint;
+
+  /// No description provided for @droidspacesInvalidPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'端口必须是 1–65535 的数字'**
+  String get droidspacesInvalidPort;
+
+  /// No description provided for @droidspacesBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'有操作正在进行…'**
+  String get droidspacesBusy;
+
+  /// No description provided for @droidspacesPreviewDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'预演完成'**
+  String get droidspacesPreviewDone;
+
+  /// No description provided for @droidspacesInstallDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装完成'**
+  String get droidspacesInstallDone;
+
+  /// No description provided for @droidspacesFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'失败（退出码 {code}）'**
+  String droidspacesFailed(int code);
+
+  /// No description provided for @droidspacesAfterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行与接入'**
+  String get droidspacesAfterTitle;
+
+  /// No description provided for @droidspacesAfterFooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装完成后可读取登录令牌，并把本机回环 SSH 主机自动写入 dsh-Go 的「远程主机」，使用「只连接」模式。建议关闭 本机引擎 › 打开 App 时自动启动，避免抢占端口。'**
+  String get droidspacesAfterFooter;
+
+  /// No description provided for @droidspacesToken.
+  ///
+  /// In zh, this message translates to:
+  /// **'DSH 登录令牌'**
+  String get droidspacesToken;
+
+  /// No description provided for @droidspacesTokenHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'从容器内 /run/dsh-go/web.log 读取；点按复制'**
+  String get droidspacesTokenHint;
+
+  /// No description provided for @droidspacesTokenCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制登录令牌'**
+  String get droidspacesTokenCopied;
+
+  /// No description provided for @droidspacesAddHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加为 dsh-Go SSH 主机'**
+  String get droidspacesAddHost;
+
+  /// No description provided for @droidspacesAddHostHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用容器内回环 sshd、设置随机 root 密码，并保存「只连接」主机'**
+  String get droidspacesAddHostHint;
+
+  /// No description provided for @droidspacesAddHostDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保存 SSH 主机「{name}」（127.0.0.1:{port}，只连接）'**
+  String droidspacesAddHostDone(String name, int port);
+
+  /// No description provided for @droidspacesStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看容器与引擎状态'**
+  String get droidspacesStatus;
+
+  /// No description provided for @droidspacesStatusHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'systemd 单元、健康检查和容器运行状态'**
+  String get droidspacesStatusHint;
+
+  /// No description provided for @droidspacesStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动容器'**
+  String get droidspacesStart;
+
+  /// No description provided for @droidspacesRestart.
+  ///
+  /// In zh, this message translates to:
+  /// **'重启容器'**
+  String get droidspacesRestart;
+
+  /// No description provided for @droidspacesStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止容器'**
+  String get droidspacesStop;
+
+  /// No description provided for @droidspacesActionDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'{action} 完成'**
+  String droidspacesActionDone(String action);
+
+  /// No description provided for @droidspacesLogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'输出'**
+  String get droidspacesLogTitle;
+
+  /// No description provided for @droidspacesCopyLog.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制输出'**
+  String get droidspacesCopyLog;
+
+  /// No description provided for @droidspacesLogCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制输出'**
+  String get droidspacesLogCopied;
+
+  /// No description provided for @droidspacesCopyEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有可复制的内容'**
+  String get droidspacesCopyEmpty;
+
+  /// No description provided for @droidspacesSelectFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先选择一个容器'**
+  String get droidspacesSelectFirst;
+
+  /// No description provided for @droidspacesRootRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要 Root 权限：请在 SukiSU / KernelSU 中授权本应用后重试'**
+  String get droidspacesRootRequired;
+
+  /// No description provided for @droidspacesArchiveMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'安装包缺少内置运行时资产'**
+  String get droidspacesArchiveMissing;
+
+  /// No description provided for @droidspacesSshFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用 SSH 失败，请确认容器内已安装 openssh-server'**
+  String get droidspacesSshFailed;
+
+  /// No description provided for @droidspacesPasswordFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置容器 root 密码失败'**
+  String get droidspacesPasswordFailed;
+
+  /// No description provided for @droidspacesHostSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存 SSH 主机失败'**
+  String get droidspacesHostSaveFailed;
+
+  /// No description provided for @droidspacesTokenRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先读取到 DSH 登录令牌，再添加 SSH 主机'**
+  String get droidspacesTokenRequired;
+
+  /// No description provided for @droidspacesPlatformUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'此功能仅在 Android 上可用'**
+  String get droidspacesPlatformUnsupported;
+
+  /// No description provided for @droidspacesOneTap.
+  ///
+  /// In zh, this message translates to:
+  /// **'一键安装并连接'**
+  String get droidspacesOneTap;
+
+  /// No description provided for @droidspacesOneTapHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动安装打补丁 DSH、启动服务并接入本机 SSH 主机（只连接）。'**
+  String get droidspacesOneTapHint;
+
+  /// No description provided for @droidspacesUseLegacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用原生本机运行环境'**
+  String get droidspacesUseLegacy;
+
+  /// No description provided for @droidspacesUseRemote.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用远程主机'**
+  String get droidspacesUseRemote;
+
   /// No description provided for @engineNewChatDefaultsLast.
   ///
   /// In zh, this message translates to:

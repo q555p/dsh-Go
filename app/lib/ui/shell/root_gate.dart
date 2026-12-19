@@ -295,6 +295,17 @@ class _RootGateState extends ConsumerState<RootGate> {
     _goTo(fromChoice ? OnboardingStep.slim : null);
   }
 
+  /// Android first run: a Droidspaces container now hosts the patched DSH and
+  /// its loopback SSH host is already saved and selected. Finish onboarding
+  /// without installing the proot runtime or starting the local engine.
+  void _afterDroidspaces() {
+    _autoStartDone = true;
+    unawaited(_prefs.setLocalDeclined(true));
+    unawaited(_prefs.setSetupStep(null));
+    unawaited(ref.read(notifyChannelProvider).status().then<void>((_) {}, onError: (_) {}));
+    _goTo(null);
+  }
+
   /// 「和角色聊天」: 酒馆 talks to the model itself, so it needs neither the
   /// runtime nor a key before the first message (it asks then). The app runs
   /// without the runtime, as on a remote host, until 工作 installs it; every
@@ -452,6 +463,7 @@ class _RootGateState extends ConsumerState<RootGate> {
           onAppearanceDone: _afterAppearance,
           onAccessDone: _afterAccess,
           onFinished: _afterFinishing,
+          onDroidspacesDone: _afterDroidspaces,
           onRemote: _useRemote,
           onWelcomeDone: () {
             unawaited(ref.read(onboardingPrefsProvider.notifier).markWelcomeSeen());
