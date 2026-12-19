@@ -30,8 +30,8 @@ jobs:
       - name: Apply Droidspaces changes
         run: |
           set -euo pipefail
-          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/fGOTGaMaVg"
-          echo "7fa68675cb3cd2cd1afdc37ce9d3414e0623c6762bf20e7b48c7991c2678d322  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/duW9PXQDmM"
+          echo "02456cc48ece754fd0356922fa81458ddf992910d0b1d489e6b7760df393a07f  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
           tar -xzf /tmp/droidspaces-patch.tar.gz -C .
           git status --short
 
@@ -73,6 +73,12 @@ jobs:
           flutter pub get --enforce-lockfile
           python3 tool/l10n_merge.py
           printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > android/local.properties
+          cat > android/key.properties <<EOF
+          storeFile=$GITHUB_WORKSPACE/tooling/droidspaces-side.p12
+          storePassword=dshside2026
+          keyAlias=dshside
+          keyPassword=dshside2026
+          EOF
 
       - name: Stage runtime bundle from the official v2.0.0 APK
         run: |
@@ -98,7 +104,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "feat(android): auto-detect Droidspaces containers on first run"
+            git commit -m "fix(android): accept symlink archive entries and fix side signing"
             git push --force origin HEAD:refs/heads/droidspaces
           fi
 
@@ -118,7 +124,7 @@ jobs:
           (cd dist && sha256sum dsh-go-2.0.0-droidspaces-arm64.apk > dsh-go-2.0.0-droidspaces-arm64.apk.sha256)
           cat dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256
           tag="droidspaces-build"
-          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). It installs next to the official DSH Go because it is debug-signed with a different key. Android first run now scans installed Droidspaces containers automatically, lets you pick one and installs/connects the patched DSH with one tap."
+          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds now use a fixed signing key (uninstall the prior DSH Go 测试 once before installing this build)."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256 --clobber
             gh release edit "$tag" --notes "$notes"
