@@ -32,22 +32,14 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin droidspaces
           git checkout FETCH_HEAD -- .
-          python3 - <<'PYCODE'
-          from pathlib import Path
-          p = Path('app/android/app/src/main/assets/droidspaces/dsh-container-engine.sh')
-          lines = p.read_text().splitlines()
-          old = '    systemctl start dsh-go.service >/dev/null 2>&1 || sudo -n systemctl start dsh-go.service >/dev/null 2>&1 || true'
-          idx = lines.index('while [ "$i" -lt 60 ]; do')
-          lines[idx] = 'while [ "$i" -lt 90 ]; do'
-          j = lines.index(old, idx)
-          lines[j:j+1] = [
-              '    systemctl reset-failed dsh-go.service >/dev/null 2>&1 || true',
-              '    systemctl start dsh-go.service >/dev/null 2>&1 \\',
-              '      || sudo -n systemctl start dsh-go.service >/dev/null 2>&1 \\',
-              '      || true',
-          ]
-          p.write_text('\n'.join(lines) + '\n')
-          PYCODE
+          if [ -f tooling/droidspaces-ui.patch ]; then
+            if git apply --check tooling/droidspaces-ui.patch; then
+              git apply tooling/droidspaces-ui.patch
+              echo "applied tooling/droidspaces-ui.patch"
+            else
+              echo "tooling/droidspaces-ui.patch already applied"
+            fi
+          fi
           git status --short
 
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
@@ -100,7 +92,7 @@ jobs:
           set -euo pipefail
           rm -rf /tmp/dsh-official
           mkdir -p /tmp/dsh-official runtime/out/arm64-v8a/assets/runtime runtime/out/arm64-v8a/jniLibs/arm64-v8a
-          curl -fL --connect-timeout 15 --max-time 180 --retry 3 --retry-delay 2 -o /tmp/dsh-official.apk "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v2.0.0/dsh-go-2.0.0-arm64.apk"
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/dsh-official.apk "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v2.0.0/dsh-go-2.0.0-arm64.apk"
           unzip -q /tmp/dsh-official.apk \
             'assets/runtime/*' \
             'lib/arm64-v8a/libproot.so' \
@@ -119,7 +111,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "fix(android): auto-start DSH from desktop icon after failure"
+            git commit -m "feat(android): reinstall option and skip setup"
             git push --force origin HEAD:refs/heads/droidspaces
           fi
 
@@ -139,7 +131,7 @@ jobs:
           (cd dist && sha256sum dsh-go-2.0.0-droidspaces-arm64.apk > dsh-go-2.0.0-droidspaces-arm64.apk.sha256)
           cat dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256
           tag="droidspaces-build"
-          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds use a fixed signing key; a successful Droidspaces one-tap connect turns off Local engine › Start automatically on app open; container desktop menus get an optional DSH launcher (toggle during install); already-installed containers connect directly without reinstalling; systemd unit creates /run/dsh-go and redirects web.log in its shell (fixes status=209/STDOUT); clicking the container desktop DSH icon resets/starts dsh-go.service when it is not running (waits up to 90s)."
+          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds use a fixed signing key; a successful Droidspaces one-tap connect turns off Local engine › Start automatically on app open; container desktop menus get an optional DSH launcher (toggle during install); already-installed containers connect directly without reinstalling; systemd unit creates /run/dsh-go and redirects web.log in its shell (fixes status=209/STDOUT); clicking the container desktop DSH icon resets/starts dsh-go.service when it is not running; a Reinstall action rewrites the service and desktop entry; setup can be skipped to reach Settings."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256 --clobber
             gh release edit "$tag" --notes "$notes"

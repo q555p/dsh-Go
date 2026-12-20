@@ -1,0 +1,279 @@
+diff --git a/app/lib/l10n/parts/droidspaces_en.arb b/app/lib/l10n/parts/droidspaces_en.arb
+index 0645dde..6d955f1 100644
+--- a/app/lib/l10n/parts/droidspaces_en.arb
++++ b/app/lib/l10n/parts/droidspaces_en.arb
+@@ -103,6 +103,10 @@
+   "droidspacesAlreadyInstalled": "Patched DSH is already installed in this container; skipping reinstall and connecting with the existing engine.",
+   "droidspacesOneTap": "Install and connect",
+   "droidspacesOneTapHint": "Installs patched DSH, starts the service and connects a loopback SSH host (attach-only).",
++  "droidspacesReinstall": "Reinstall",
++  "droidspacesReinstallHint": "Rewrites dsh-go.service and the desktop launcher inside the container with the current script; an existing engine is overwritten.",
++  "droidspacesReinstallDone": "Reinstalled and connected",
+   "droidspacesUseLegacy": "Use the original on-device runtime",
+-  "droidspacesUseRemote": "Use a remote host"
++  "droidspacesUseRemote": "Use a remote host",
++  "droidspacesSkipSetup": "Skip for now"
+ }
+diff --git a/app/lib/l10n/parts/droidspaces_zh.arb b/app/lib/l10n/parts/droidspaces_zh.arb
+index 29b8bbd..fc9c723 100644
+--- a/app/lib/l10n/parts/droidspaces_zh.arb
++++ b/app/lib/l10n/parts/droidspaces_zh.arb
+@@ -103,6 +103,10 @@
+   "droidspacesAlreadyInstalled": "检测到容器里已安装打补丁的 DSH，将跳过重复安装，直接读取登录令牌并接入 SSH 主机。",
+   "droidspacesOneTap": "一键安装并连接",
+   "droidspacesOneTapHint": "自动安装打补丁 DSH、启动服务并接入本机 SSH 主机（只连接）。",
++  "droidspacesReinstall": "重新安装",
++  "droidspacesReinstallHint": "用当前脚本重写容器里的 dsh-go.service 与桌面启动项，已装的引擎会被覆盖更新。",
++  "droidspacesReinstallDone": "已重新安装并连接",
+   "droidspacesUseLegacy": "使用原生本机运行环境",
+-  "droidspacesUseRemote": "改用远程主机"
++  "droidspacesUseRemote": "改用远程主机",
++  "droidspacesSkipSetup": "先不安装，跳过"
+ }
+diff --git a/app/lib/ui/onboarding/droidspaces_setup_page.dart b/app/lib/ui/onboarding/droidspaces_setup_page.dart
+index 4d29b16..4b9e63c 100644
+--- a/app/lib/ui/onboarding/droidspaces_setup_page.dart
++++ b/app/lib/ui/onboarding/droidspaces_setup_page.dart
+@@ -28,6 +28,7 @@ class DroidspacesSetupPage extends ConsumerStatefulWidget {
+     required this.onDone,
+     this.onRemote,
+     this.onLegacy,
++    this.onSkip,
+     this.channel = const DroidspacesChannel(),
+     this.port = 3080,
+     this.sshPort = 8022,
+@@ -43,6 +44,10 @@ class DroidspacesSetupPage extends ConsumerStatefulWidget {
+   /// Fall back to the original on-device runtime choice.
+   final VoidCallback? onLegacy;
+ 
++  /// Leave setup without installing anything; the app opens with no engine so
++  /// Settings stays reachable.
++  final VoidCallback? onSkip;
++
+   final DroidspacesChannel channel;
+   final int port;
+   final int sshPort;
+@@ -179,7 +184,7 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
+   bool _canConnectDirectly(DroidspacesContainer? container) =>
+       container != null && container.engine == 'yes' && container.netMode == 'host';
+ 
+-  Future<void> _installAndConnect() async {
++  Future<void> _installAndConnect({bool reinstall = false}) async {
+     if (_busy) return;
+     final l10n = context.l10n;
+     final name = _selected;
+@@ -188,11 +193,13 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
+       return;
+     }
+     final selectedContainer = _containerNamed(name);
+-    final direct = _canConnectDirectly(selectedContainer);
++    final direct = !reinstall && _canConnectDirectly(selectedContainer);
+     setState(() {
+       _busy = true;
+       _error = null;
+-      _statusLine = direct ? l10n.droidspacesDirectConnect : l10n.droidspacesInstall;
++      _statusLine = reinstall
++          ? l10n.droidspacesReinstall
++          : (direct ? l10n.droidspacesDirectConnect : l10n.droidspacesInstall);
+     });
+     try {
+       if (direct) {
+@@ -227,7 +234,10 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
+           desktop: _desktopEntry,
+         );
+         if (!mounted) return;
+-        _appendLog('${l10n.droidspacesInstall} · $name', _output(result));
++        _appendLog(
++          '${reinstall ? l10n.droidspacesReinstall : l10n.droidspacesInstall} · $name',
++          _output(result),
++        );
+         if (!result.ok) {
+           final message = l10n.droidspacesFailed(result.code);
+           setState(() {
+@@ -453,6 +463,20 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
+             textAlign: TextAlign.center,
+             style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+           ),
++          if (_canConnectDirectly(_containerNamed(selected ?? ''))) ...[
++            const SizedBox(height: 8),
++            OutlinedButton(
++              key: const ValueKey('droidspaces-reinstall'),
++              onPressed: _busy ? null : () => unawaited(_installAndConnect(reinstall: true)),
++              child: Text(l10n.droidspacesReinstall),
++            ),
++            const SizedBox(height: 6),
++            Text(
++              l10n.droidspacesReinstallHint,
++              textAlign: TextAlign.center,
++              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
++            ),
++          ],
+         ] else if (_error != null) ...[
+           Padding(
+             padding: const EdgeInsets.symmetric(vertical: 12),
+@@ -499,6 +523,12 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
+                 onPressed: _busy ? null : widget.onRemote,
+                 child: Text(l10n.droidspacesUseRemote),
+               ),
++            if (widget.onSkip != null)
++              TextButton(
++                key: const ValueKey('droidspaces-skip'),
++                onPressed: _busy ? null : widget.onSkip,
++                child: Text(l10n.droidspacesSkipSetup),
++              ),
+           ],
+         ),
+       ],
+diff --git a/app/lib/ui/onboarding/runtime_setup_page.dart b/app/lib/ui/onboarding/runtime_setup_page.dart
+index 78f013d..889d030 100644
+--- a/app/lib/ui/onboarding/runtime_setup_page.dart
++++ b/app/lib/ui/onboarding/runtime_setup_page.dart
+@@ -184,6 +184,7 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
+         onDone: widget.onDroidspacesDone!,
+         onRemote: widget.onRemote,
+         onLegacy: () => setState(() => _legacyChoice = true),
++        onSkip: widget.onDroidspacesDone,
+       );
+     }
+     // Choosing → installing slides forward like a step of its own.
+diff --git a/app/lib/ui/settings/droidspaces_page.dart b/app/lib/ui/settings/droidspaces_page.dart
+index a57fcd5..18d1589 100644
+--- a/app/lib/ui/settings/droidspaces_page.dart
++++ b/app/lib/ui/settings/droidspaces_page.dart
+@@ -494,6 +494,14 @@ class _DroidspacesPageState extends ConsumerState<DroidspacesPage> {
+     };
+     final selected = _selected;
+     final token = _token?.token;
++    DroidspacesContainer? selectedContainer;
++    for (final container in _containers) {
++      if (container.name == selected) {
++        selectedContainer = container;
++        break;
++      }
++    }
++    final engineInstalled = selectedContainer?.engine == 'yes';
+ 
+     return [
+       SettingsSection(
+@@ -597,8 +605,8 @@ class _DroidspacesPageState extends ConsumerState<DroidspacesPage> {
+               key: const ValueKey('droidspaces-install'),
+               icon: AppIcons.done,
+               tinted: false,
+-              title: l10n.droidspacesInstall,
+-              subtitle: l10n.droidspacesInstallHint,
++              title: engineInstalled ? l10n.droidspacesReinstall : l10n.droidspacesInstall,
++              subtitle: engineInstalled ? l10n.droidspacesReinstallHint : l10n.droidspacesInstallHint,
+               onTap: _busy ? null : () => unawaited(_install(dryRun: false)),
+             ),
+           ],
+diff --git a/app/test/onboarding/droidspaces_setup_page_test.dart b/app/test/onboarding/droidspaces_setup_page_test.dart
+index 37c59fd..7e7c9f7 100644
+--- a/app/test/onboarding/droidspaces_setup_page_test.dart
++++ b/app/test/onboarding/droidspaces_setup_page_test.dart
+@@ -213,4 +213,104 @@ void main() {
+       debugDefaultTargetPlatformOverride = null;
+     }
+   });
+-}
+\ No newline at end of file
++
++  testWidgets('已装引擎的容器可以重新安装，强制重写容器内服务与桌面项', (tester) async {
++    debugDefaultTargetPlatformOverride = TargetPlatform.android;
++    try {
++      usePhoneSurface(tester);
++      tester.view.physicalSize = const Size(390 * 2, 1100 * 2);
++      final fake = _FakeDroidspacesChannel(
++        containers: const [
++          DroidspacesContainer(
++            name: 'debian13',
++            netMode: 'host',
++            running: true,
++            engine: 'yes',
++            config: '/data/local/Droidspaces/Containers/debian13/container.config',
++          ),
++        ],
++      );
++      var done = 0;
++
++      await tester.pumpWidget(
++        goldenApp(
++          home: DroidspacesSetupPage(channel: fake, onDone: () => done++),
++          brightness: Brightness.light,
++          overrides: [
++            secretStoreProvider.overrideWithValue(MemorySecretStore()),
++            settingsProvider.overrideWith(
++              () => FakeSettings(
++                const AppSettings(loaded: true, autoStartLocal: true, autoStartLocalExplicit: true),
++              ),
++            ),
++          ],
++        ),
++      );
++      await tester.pumpAndSettle();
++
++      expect(find.text('直接连接'), findsOneWidget);
++      await tester.ensureVisible(find.byKey(const ValueKey('droidspaces-reinstall')));
++      await tester.tap(find.byKey(const ValueKey('droidspaces-reinstall')));
++      await tester.pumpAndSettle();
++
++      expect(fake.installCalls, hasLength(1), reason: '重新安装必须真的执行 install');
++      expect(fake.installCalls.single['container'], 'debian13');
++      expect(fake.installCalls.single['dryRun'], false);
++      expect(fake.installCalls.single['desktop'], isTrue);
++      expect(fake.lifecycleCalls, isEmpty);
++      expect(done, 1);
++    } finally {
++      debugDefaultTargetPlatformOverride = null;
++    }
++  });
++
++  testWidgets('可以跳过安装直接进入设置，不触发任何安装', (tester) async {
++    debugDefaultTargetPlatformOverride = TargetPlatform.android;
++    try {
++      usePhoneSurface(tester);
++      tester.view.physicalSize = const Size(390 * 2, 1100 * 2);
++      final fake = _FakeDroidspacesChannel(
++        containers: const [
++          DroidspacesContainer(
++            name: 'debian13',
++            netMode: 'host',
++            running: true,
++            engine: 'no',
++            config: '/data/local/Droidspaces/Containers/debian13/container.config',
++          ),
++        ],
++      );
++      var skipped = 0;
++
++      await tester.pumpWidget(
++        goldenApp(
++          home: DroidspacesSetupPage(
++            channel: fake,
++            onDone: () {},
++            onSkip: () => skipped++,
++          ),
++          brightness: Brightness.light,
++          overrides: [
++            secretStoreProvider.overrideWithValue(MemorySecretStore()),
++            settingsProvider.overrideWith(
++              () => FakeSettings(
++                const AppSettings(loaded: true, autoStartLocal: true, autoStartLocalExplicit: true),
++              ),
++            ),
++          ],
++        ),
++      );
++      await tester.pumpAndSettle();
++
++      await tester.ensureVisible(find.byKey(const ValueKey('droidspaces-skip')));
++      await tester.tap(find.byKey(const ValueKey('droidspaces-skip')));
++      await tester.pumpAndSettle();
++
++      expect(skipped, 1);
++      expect(fake.installCalls, isEmpty);
++      expect(fake.lifecycleCalls, isEmpty);
++    } finally {
++      debugDefaultTargetPlatformOverride = null;
++    }
++  });
++}
