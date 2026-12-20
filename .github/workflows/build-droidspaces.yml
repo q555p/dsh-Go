@@ -30,8 +30,8 @@ jobs:
       - name: Apply Droidspaces changes
         run: |
           set -euo pipefail
-          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/6zwXDqJWyA"
-          echo "f365bd42c5de3633c4c10330a093fb2ef6f43beef4ec2f10284028c20f87bd1e  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/y5prV5iO3e"
+          echo "89d154038f375f415c3f593c17534d32fc3b578a5324ab5f402ba394eeef0ac3  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
           tar -xzf /tmp/droidspaces-patch.tar.gz -C .
           git status --short
 
@@ -104,7 +104,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "fix(android): create web.log inside unit; keep direct-connect"
+            git commit -m "fix(android): service log dir + desktop icon auto-start"
             git push --force origin HEAD:refs/heads/droidspaces
           fi
 
@@ -124,7 +124,7 @@ jobs:
           (cd dist && sha256sum dsh-go-2.0.0-droidspaces-arm64.apk > dsh-go-2.0.0-droidspaces-arm64.apk.sha256)
           cat dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256
           tag="droidspaces-build"
-          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds use a fixed signing key; a successful Droidspaces one-tap connect turns off Local engine › Start automatically on app open; container desktop menus get an optional DSH launcher (toggle during install); already-installed containers connect directly without reinstalling; systemd unit creates /run/dsh-go and redirects web.log in its shell (fixes status=209/STDOUT)."
+          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds use a fixed signing key; a successful Droidspaces one-tap connect turns off Local engine › Start automatically on app open; container desktop menus get an optional DSH launcher (toggle during install); already-installed containers connect directly without reinstalling; systemd unit creates /run/dsh-go and redirects web.log in its shell (fixes status=209/STDOUT); clicking the container desktop DSH icon resets/starts dsh-go.service when it is not running."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256 --clobber
             gh release edit "$tag" --notes "$notes"
