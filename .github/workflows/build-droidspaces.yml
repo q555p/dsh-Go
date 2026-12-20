@@ -30,7 +30,7 @@ jobs:
       - name: Apply Droidspaces changes
         run: |
           set -euo pipefail
-          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/y5prV5iO3e"
+          curl -fL --connect-timeout 15 --max-time 120 --retry 5 --retry-delay 3 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/y5prV5iO3e"
           echo "89d154038f375f415c3f593c17534d32fc3b578a5324ab5f402ba394eeef0ac3  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
           tar -xzf /tmp/droidspaces-patch.tar.gz -C .
           git status --short
@@ -85,7 +85,7 @@ jobs:
           set -euo pipefail
           rm -rf /tmp/dsh-official
           mkdir -p /tmp/dsh-official runtime/out/arm64-v8a/assets/runtime runtime/out/arm64-v8a/jniLibs/arm64-v8a
-          curl -fL --retry 3 --retry-delay 2 -o /tmp/dsh-official.apk "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v2.0.0/dsh-go-2.0.0-arm64.apk"
+          curl -fL --connect-timeout 15 --max-time 180 --retry 3 --retry-delay 2 -o /tmp/dsh-official.apk "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v2.0.0/dsh-go-2.0.0-arm64.apk"
           unzip -q /tmp/dsh-official.apk \
             'assets/runtime/*' \
             'lib/arm64-v8a/libproot.so' \
