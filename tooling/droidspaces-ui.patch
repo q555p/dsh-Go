@@ -1,279 +1,432 @@
-diff --git a/app/lib/l10n/parts/droidspaces_en.arb b/app/lib/l10n/parts/droidspaces_en.arb
-index 0645dde..6d955f1 100644
---- a/app/lib/l10n/parts/droidspaces_en.arb
-+++ b/app/lib/l10n/parts/droidspaces_en.arb
-@@ -103,6 +103,10 @@
-   "droidspacesAlreadyInstalled": "Patched DSH is already installed in this container; skipping reinstall and connecting with the existing engine.",
-   "droidspacesOneTap": "Install and connect",
-   "droidspacesOneTapHint": "Installs patched DSH, starts the service and connects a loopback SSH host (attach-only).",
-+  "droidspacesReinstall": "Reinstall",
-+  "droidspacesReinstallHint": "Rewrites dsh-go.service and the desktop launcher inside the container with the current script; an existing engine is overwritten.",
-+  "droidspacesReinstallDone": "Reinstalled and connected",
-   "droidspacesUseLegacy": "Use the original on-device runtime",
--  "droidspacesUseRemote": "Use a remote host"
-+  "droidspacesUseRemote": "Use a remote host",
-+  "droidspacesSkipSetup": "Skip for now"
+diff --git a/app/android/app/src/main/assets/droidspaces/dsh-container-engine.sh b/app/android/app/src/main/assets/droidspaces/dsh-container-engine.sh
+index f2bc8e5..85041eb 100755
+--- a/app/android/app/src/main/assets/droidspaces/dsh-container-engine.sh
++++ b/app/android/app/src/main/assets/droidspaces/dsh-container-engine.sh
+@@ -377,7 +377,7 @@ Environment=XDG_DATA_DIRS=/usr/local/share:/usr/share
+ Environment=pnpm_config_registry=https://registry.npmmirror.com/
+ Environment=NODE_OPTIONS=--dns-result-order=ipv4first
+ Environment=UV_USE_IO_URING=0 NARB_DISABLE_NATIVE_CACHE=1
+-ExecStart=/bin/sh -c 'mkdir -p /run/dsh-go; : > $UNIT_LOG; exec /usr/local/bin/dsh web --patch $DSH_WEB_PATCH --host 127.0.0.1 --port $2 --no-open >> $UNIT_LOG 2>&1'
++ExecStart=/bin/sh -c 'mkdir -p /run/dsh-go; : > $UNIT_LOG; exec /usr/local/bin/dsh web --patch $DSH_WEB_PATCH --patch /opt/dsh-app/phone/phone.patch.yml --host 127.0.0.1 --port $2 --no-open >> $UNIT_LOG 2>&1'
+ Restart=on-failure
+ RestartSec=2
+ 
+@@ -519,6 +519,83 @@ cmd_deploy() {
+   [ -f "$root$DSH_WEB_PATCH" ] || die "missing $DSH_WEB_PATCH in engine layer" 4
+   [ -d "$root/opt/dsh-go/dsh-go-bridge" ] || die "missing /opt/dsh-go/dsh-go-bridge in engine layer" 4
+ 
++  # Android phone bridge (手机操控): the App's native PhoneBridge owns accessibility and
++  # system APIs; this container-side relay forwards MCP stdio to the App over loopback TCP.
++  # bridge.json is written by the App at runtime (0600); until then the relay exits and the
++  # MCP client retries, so the DSH service still starts cleanly.
++  mkdir -p "$root/opt/dsh-app/phone" "$root/var/lib/dsh-app/phone"
++  cat > "$root/opt/dsh-app/phone/relay.cjs" <<'PHONE_RELAY_EOF'
++#!/usr/bin/env node
++'use strict'
++const fs = require('fs')
++const net = require('net')
++
++const CONFIG = process.argv[2] || '/var/lib/dsh-app/phone/bridge.json'
++function say (line) { try { process.stderr.write('[phone-relay] ' + line + '\n') } catch (e) {} }
++
++let cfg
++try {
++  cfg = JSON.parse(fs.readFileSync(globalThis[Symbol.for('dsh.go.direct')]?.toHost(CONFIG) ?? CONFIG, 'utf8'))
++} catch (e) {
++  say('phone control is not available (' + CONFIG + ': ' + (e.code || e.message) + ')')
++  process.exit(1)
++}
++const targets = []
++if (typeof cfg.abstract === 'string' && cfg.abstract) targets.push({ path: '\0' + cfg.abstract, what: 'unix @' + cfg.abstract })
++if (Number.isInteger(cfg.tcpPort) && cfg.tcpPort > 0) targets.push({ host: '127.0.0.1', port: cfg.tcpPort, what: 'tcp 127.0.0.1:' + cfg.tcpPort })
++
++process.stdout.on('error', function (e) { process.exit(e.code === 'EPIPE' ? 0 : 1) })
++
++function attempt (i) {
++  if (i >= targets.length) { say('phone bridge unreachable'); process.exit(1) }
++  const t = targets[i]
++  const sock = net.connect(t.port ? { host: t.host, port: t.port } : { path: t.path })
++  let up = false
++  const timer = setTimeout(function () { sock.destroy(new Error('connect timeout')) }, 3000)
++  sock.once('connect', function () {
++    up = true
++    clearTimeout(timer)
++    if (sock.setNoDelay) sock.setNoDelay(true)
++    sock.write(JSON.stringify({ dshPhone: 1, token: String(cfg.token || '') }) + '\n')
++    process.stdin.pipe(sock)
++    sock.pipe(process.stdout)
++  })
++  sock.on('error', function (e) {
++    clearTimeout(timer)
++    if (!up) { say(t.what + ': ' + (e.code || e.message)); attempt(i + 1); return }
++    say('bridge connection error: ' + (e.code || e.message))
++    process.exit(1)
++  })
++  sock.on('close', function () { if (up) process.exit(0) })
++}
++attempt(0)
++PHONE_RELAY_EOF
++  chmod 0755 "$root/opt/dsh-app/phone/relay.cjs"
++  cat > "$root/opt/dsh-app/phone/phone.patch.yml" <<'PHONE_PATCH_EOF'
++# dsh-app: phone control overlay for the Droidspaces container engine.
++# relay.cjs connects to the App's loopback bridge; the MCP client keeps retrying so
++# reopening the App restores tools without restarting DSH inside the container.
++- insert:
++    - id: dsh-app-phone
++      name: '@deepseek-ai/dsh-mcp-client'
++      config:
++        serverName: phone
++        transport: stdio
++        command: !!js process.execPath
++        args:
++          - /opt/dsh-app/phone/relay.cjs
++          - /var/lib/dsh-app/phone/bridge.json
++        env:
++          NODE_OPTIONS: !!js (process.env.NODE_OPTIONS || '').split(/\s+/).filter(a => a && !(a.startsWith('--import=') && a.endsWith('proot-dns.mjs'))).join(' ')
++        toolCallTimeoutMs: 660000
++        failOnStartupError: false
++        reconnect:
++          maxAttempts: 1000000
++PHONE_PATCH_EOF
++  chmod 0644 "$root/opt/dsh-app/phone/phone.patch.yml"
++  chmod 0755 "$root/var/lib/dsh-app" "$root/var/lib/dsh-app/phone" 2>/dev/null || true
++  log "wrote phone bridge files: /opt/dsh-app/phone (auto Android bridge)"
++
+   # systemd unit (fall back to a plain script for non-systemd inits)
+   if [ -d "$root/etc/systemd/system" ] || [ -d "$root/usr/lib/systemd/system" ]; then
+     unit_text "$name" "$PORT" > "$root/etc/systemd/system/$UNIT_NAME"
+diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneBridge.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneBridge.kt
+index 1c31148..1cb89d3 100644
+--- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneBridge.kt
++++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneBridge.kt
+@@ -50,6 +50,8 @@ class PhoneBridge(
+ ) {
+     class EndWork(val reply: String, val finish: () -> Unit)
+     @Volatile private var running = false
++    /** When true (Droidspaces container mode), root-owned loopback peers in the container may connect. */
++    @Volatile private var allowRoot = false
+     private var local: LocalServerSocket? = null
+     private var tcp: ServerSocket? = null
+     private val open = Collections.synchronizedSet(HashSet<Closeable>())
+@@ -78,8 +80,9 @@ class PhoneBridge(
+ 
+     /** Binds a fresh abstract socket (and TCP when [withTcp]); returns what the relay needs. */
+     @Synchronized
+-    fun start(withTcp: Boolean): PhoneGuest.Endpoint {
++    fun start(withTcp: Boolean, allowRoot: Boolean = false): PhoneGuest.Endpoint {
+         stop()
++        this.allowRoot = allowRoot
+         val token = hex(32)
+         var name: String? = null
+         var lastError: Exception? = null
+@@ -183,7 +186,8 @@ class PhoneBridge(
+                 return
+             }
+             val uid = loopbackPeerUid(sock.port, s.localPort)
+-            if (uid != null && uid != Process.myUid()) {
++            val self = Process.myUid()
++            if (uid != null && uid != self && !(allowRoot && uid == 0)) {
+                 log("[dsh-app] phone bridge: refused a tcp connection from uid $uid")
+                 runCatching { sock.close() }
+                 continue
+diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt
+index 16cf4f9..e89333d 100644
+--- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt
++++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhoneControl.kt
+@@ -416,6 +416,8 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
+ 
+     @Volatile private var logger: (String) -> Unit = {}
+     @Volatile private var rootfs: File? = null
++    /** True when the loopback bridge is serving a Droidspaces container instead of a local engine launch. */
++    @Volatile private var containerBridgeActive = false
+     @Volatile private var lastStatus: Map<String, Any?>? = null
+     // Only the process-lifetime ticker capture lane reads or increments this value.
+     private var statusRevision = 0L
+@@ -668,6 +670,65 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
+         }
+     }
+ 
++    /**
++     * Starts the phone bridge for a DSH engine running in a Droidspaces container.
++     * The container has its own rootfs, so its relay config is written through `su`;
++     * the host-side DSH App still owns accessibility, system APIs and confirmation UI.
++     */
++    fun startContainerBridge(container: String?): Boolean {
++        val name = container?.trim().orEmpty()
++        if (!Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$").matches(name)) {
++            logger("[dsh-app] phone control: invalid Droidspaces container name")
++            return false
++        }
++        return try {
++            val endpoint: PhoneGuest.Endpoint
++            synchronized(bridge) {
++                if (containerBridgeActive && bridge.listening) {
++                    endpoint = bridge.endpoint ?: return false
++                } else {
++                    stopBridge()
++                    rootfs = null
++                    tasks.clearStop()
++                    endpoint = bridge.start(withTcp = true, allowRoot = true)
++                    containerBridgeActive = true
++                }
++            }
++            val ok = writeContainerConfig(name, endpoint)
++            if (ok) {
++                logger("[dsh-app] phone control: container bridge ready for '$name' on 127.0.0.1:${endpoint.tcpPort}")
++            } else {
++                logger("[dsh-app] phone control: could not write bridge.json into container '$name'")
++            }
++            refreshScreenOff()
++            emitStatus()
++            ok
++        } catch (e: Exception) {
++            logger("[dsh-app] phone control: container bridge failed (${e.message})")
++            false
++        }
++    }
++
++    private fun writeContainerConfig(container: String, endpoint: PhoneGuest.Endpoint): Boolean {
++        val port = endpoint.tcpPort ?: return false
++        val json = PhoneGuest.config(PhoneGuest.Endpoint(null, port, endpoint.token))
++        val guestDir = "/var/lib/dsh-app/phone"
++        val guestPath = "$guestDir/bridge.json"
++        val script = "r=/data/local/Droidspaces/Containers/$container/rootfs; " +
++            "[ -d \"\$r\" ] || r=/mnt/Droidspaces/$container; " +
++            "[ -d \"\$r\" ] || exit 3; " +
++            "mkdir -p \"\$r$guestDir\" && chmod 755 \"\$r/var/lib/dsh-app\" \"\$r$guestDir\" 2>/dev/null || true; " +
++            "cat > \"\$r$guestPath\" && chmod 600 \"\$r$guestPath\""
++        val p = ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
++        p.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
++        val ok = p.waitFor()
++        if (ok != 0) {
++            val out = runCatching { p.inputStream.bufferedReader().readText().trim() }.getOrDefault("")
++            if (out.isNotEmpty()) logger("[dsh-app] phone control: container bridge write: $out")
++        }
++        return ok == 0
++    }
++
+     /** After the launch command was built: [mounted] false means this runtime's template had no `dsh web` to add the overlay to. */
+     fun launched(mounted: Boolean) {
+         if (mounted) return
+@@ -712,7 +773,14 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
+     fun onEngineStopped() {
+         tasks.invalidateOwners()
+         retireSkills()
+-        stopBridge()
++        if (containerBridgeActive) {
++            // A local engine shutdown must not tear down the phone bridge serving a
++            // Droidspaces host selected in the App; keep its loopback listener alive.
++            rootfs?.let { PhoneGuest.clearConfig(it) }
++            rootfs = null
++        } else {
++            stopBridge()
++        }
+         core.worker.retire()
+         tasks.endTask()
+         emitStatus()
+@@ -724,6 +792,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
+     }
+ 
+     private fun stopBridge(stopTransport: Boolean = true) {
++        if (stopTransport) containerBridgeActive = false
+         // The local Flutter channel survives a native launch reset, unlike the
+         // old socket. Retire its captured approvals before resetting admission.
+         synchronized(companionRunLock) { companionRunEpoch++ }
+diff --git a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt
+index 7834937..2216a74 100644
+--- a/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt
++++ b/app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/PhonePlugin.kt
+@@ -448,6 +448,10 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
+                 }
+             }
+             "setCompanionSessions" -> result.success(control.setCompanionSessions((call.arguments as? Map<*, *>)?.get("ids")))
++            "startContainerBridge" -> {
++                val container = call.argument<String>("container")
++                async(result) { control.startContainerBridge(container) }
++            }
+             "androidShellStatus" -> async(result, shortControl = true) { control.shell.status() }
+             "configureAndroidShell" -> {
+                 val args = call.arguments as? Map<*, *>
+diff --git a/app/lib/phone/phone_channel.dart b/app/lib/phone/phone_channel.dart
+index c7edf89..987c9cb 100644
+--- a/app/lib/phone/phone_channel.dart
++++ b/app/lib/phone/phone_channel.dart
+@@ -35,6 +35,18 @@ List<String> _strings(Object? v) => v is List
+       ]
+     : const [];
+ 
++/// Tells native phone control which Droidspaces container's DSH should get the phone bridge.
++Future<void> startContainerPhoneBridge(String container) async {
++  if (kIsWeb || !Platform.isAndroid) return;
++  final name = container.trim();
++  if (name.isEmpty) return;
++  try {
++    await const MethodChannel('dsh/phone').invokeMethod<void>('startContainerBridge', {'container': name});
++  } catch (_) {
++    // Old native builds or unit tests without the phone module: nothing to configure.
++  }
++}
++
+ /// Shown when the native module isn't in this build (or hasn't registered yet).
+ String get phoneNotReadyReason => appL10n.statePhoneNotReady;
+ 
+diff --git a/app/lib/remote/ssh/ssh_host_config.dart b/app/lib/remote/ssh/ssh_host_config.dart
+index b0e6dcb..9f8649d 100644
+--- a/app/lib/remote/ssh/ssh_host_config.dart
++++ b/app/lib/remote/ssh/ssh_host_config.dart
+@@ -26,6 +26,7 @@ class SshHostConfig {
+     this.workingDirectory,
+     this.hostKeyType,
+     this.hostKeyFingerprint,
++    this.droidspacesContainer,
+   });
+ 
+   /// Stable id (`ssh-<hex>`); also the secret-store namespace.
+@@ -58,6 +59,21 @@ class SshHostConfig {
+   final String? hostKeyType;
+   final String? hostKeyFingerprint;
+ 
++  /// Droidspaces container name when this host is a loopback container engine.
++  final String? droidspacesContainer;
++
++  /// Container name for Droidspaces hosts, including hosts saved before the marker existed.
++  String? get droidspacesName {
++    final marked = droidspacesContainer?.trim();
++    if (marked != null && marked.isNotEmpty) return marked;
++    const prefix = 'Droidspaces · ';
++    if (host == '127.0.0.1' && user == 'root' && dshMode == SshDshMode.attachOnly && name.startsWith(prefix)) {
++      final parsed = name.substring(prefix.length).trim();
++      if (parsed.isNotEmpty) return parsed;
++    }
++    return null;
++  }
++
+   String get address => port == 22 ? '$user@$host' : '$user@$host:$port';
+ 
+   bool get usesDefaultCommand => launchCommand.trim() == defaultDshLaunchCommand;
+@@ -82,6 +98,7 @@ class SshHostConfig {
+     String? Function()? workingDirectory,
+     String? Function()? hostKeyType,
+     String? Function()? hostKeyFingerprint,
++    String? Function()? droidspacesContainer,
+   }) {
+     final moved = (host != null && host != this.host) || (port != null && port != this.port);
+     return SshHostConfig(
+@@ -98,6 +115,7 @@ class SshHostConfig {
+       workingDirectory: workingDirectory != null ? workingDirectory() : this.workingDirectory,
+       hostKeyType: hostKeyType != null ? hostKeyType() : (moved ? null : this.hostKeyType),
+       hostKeyFingerprint: hostKeyFingerprint != null ? hostKeyFingerprint() : (moved ? null : this.hostKeyFingerprint),
++      droidspacesContainer: droidspacesContainer != null ? droidspacesContainer() : this.droidspacesContainer,
+     );
+   }
+ 
+@@ -115,6 +133,7 @@ class SshHostConfig {
+     if (workingDirectory != null) 'workingDirectory': workingDirectory,
+     if (hostKeyType != null) 'hostKeyType': hostKeyType,
+     if (hostKeyFingerprint != null) 'hostKeyFingerprint': hostKeyFingerprint,
++    if (droidspacesContainer != null) 'droidspacesContainer': droidspacesContainer,
+   };
+ 
+   static SshHostConfig? fromJson(Object? raw) {
+@@ -145,6 +164,7 @@ class SshHostConfig {
+       compression: raw['compression'] is bool ? raw['compression'] as bool : true,
+       hostKeyType: raw['hostKeyType'] as String?,
+       hostKeyFingerprint: raw['hostKeyFingerprint'] as String?,
++      droidspacesContainer: raw['droidspacesContainer'] as String?,
+     );
+   }
+ 
+@@ -169,12 +189,13 @@ class SshHostConfig {
+       other.compression == compression &&
+       other.workingDirectory == workingDirectory &&
+       other.hostKeyType == hostKeyType &&
+-      other.hostKeyFingerprint == hostKeyFingerprint;
++      other.hostKeyFingerprint == hostKeyFingerprint &&
++      other.droidspacesContainer == droidspacesContainer;
+ 
+   @override
+   int get hashCode =>
+       Object.hash(id, name, host, port, user, auth, launchCommand, dshMode, remotePort, compression,
+-          workingDirectory, hostKeyType, hostKeyFingerprint);
++          workingDirectory, hostKeyType, hostKeyFingerprint, droidspacesContainer);
  }
-diff --git a/app/lib/l10n/parts/droidspaces_zh.arb b/app/lib/l10n/parts/droidspaces_zh.arb
-index 29b8bbd..fc9c723 100644
---- a/app/lib/l10n/parts/droidspaces_zh.arb
-+++ b/app/lib/l10n/parts/droidspaces_zh.arb
-@@ -103,6 +103,10 @@
-   "droidspacesAlreadyInstalled": "检测到容器里已安装打补丁的 DSH，将跳过重复安装，直接读取登录令牌并接入 SSH 主机。",
-   "droidspacesOneTap": "一键安装并连接",
-   "droidspacesOneTapHint": "自动安装打补丁 DSH、启动服务并接入本机 SSH 主机（只连接）。",
-+  "droidspacesReinstall": "重新安装",
-+  "droidspacesReinstallHint": "用当前脚本重写容器里的 dsh-go.service 与桌面启动项，已装的引擎会被覆盖更新。",
-+  "droidspacesReinstallDone": "已重新安装并连接",
-   "droidspacesUseLegacy": "使用原生本机运行环境",
--  "droidspacesUseRemote": "改用远程主机"
-+  "droidspacesUseRemote": "改用远程主机",
-+  "droidspacesSkipSetup": "先不安装，跳过"
- }
+ 
+ /// The secret material for one SSH host, loaded from the [SecretStore].
+diff --git a/app/lib/state/phone_state.dart b/app/lib/state/phone_state.dart
+index 3c96d4a..6c39d63 100644
+--- a/app/lib/state/phone_state.dart
++++ b/app/lib/state/phone_state.dart
+@@ -536,10 +536,28 @@ final phoneBlockerProvider = Provider<PhoneBlocker?>((ref) {
+   if (ref.watch(localRuntimeProvider.select((s) => s.status.inSafeMode))) {
+     return PhoneBlocker.safeMode;
+   }
+-  if (!ref.watch(activeHostProvider).isLocal) return PhoneBlocker.remoteHost;
++  final active = ref.watch(activeHostProvider);
++  if (!active.isLocal) {
++    final host = active.kind == HostKind.ssh ? ref.watch(hostsProvider).sshById(active.id) : null;
++    if (host?.droidspacesName == null) return PhoneBlocker.remoteHost;
++  }
+   return null;
+ });
+ 
++/// Keeps the native phone bridge and the active Droidspaces container in sync.
++/// RootGate watches this once so the bridge starts before the user opens phone settings.
++final containerPhoneBridgeProvider = Provider<void>((ref) {
++  void sync() {
++    final active = ref.read(activeHostProvider);
++    if (active.kind != HostKind.ssh) return;
++    final container = ref.read(hostsProvider).sshById(active.id)?.droidspacesName;
++    if (container != null) unawaited(startContainerPhoneBridge(container));
++  }
++  ref.listen(activeHostProvider, (_, _) => sync());
++  ref.listen(hostsProvider, (_, _) => sync());
++  sync();
++});
++
+ /// A first-run 确认方式 still pending ([PhoneController.chooseConfirmMode]) is
+ /// written once the home shell is up; the policies' next read tries again.
+ final phoneConfirmPendingProvider = Provider<void>((ref) {
 diff --git a/app/lib/ui/onboarding/droidspaces_setup_page.dart b/app/lib/ui/onboarding/droidspaces_setup_page.dart
-index 4d29b16..4b9e63c 100644
+index 4b9e63c..d016ec7 100644
 --- a/app/lib/ui/onboarding/droidspaces_setup_page.dart
 +++ b/app/lib/ui/onboarding/droidspaces_setup_page.dart
-@@ -28,6 +28,7 @@ class DroidspacesSetupPage extends ConsumerStatefulWidget {
-     required this.onDone,
-     this.onRemote,
-     this.onLegacy,
-+    this.onSkip,
-     this.channel = const DroidspacesChannel(),
-     this.port = 3080,
-     this.sshPort = 8022,
-@@ -43,6 +44,10 @@ class DroidspacesSetupPage extends ConsumerStatefulWidget {
-   /// Fall back to the original on-device runtime choice.
-   final VoidCallback? onLegacy;
- 
-+  /// Leave setup without installing anything; the app opens with no engine so
-+  /// Settings stays reachable.
-+  final VoidCallback? onSkip;
-+
-   final DroidspacesChannel channel;
-   final int port;
-   final int sshPort;
-@@ -179,7 +184,7 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
-   bool _canConnectDirectly(DroidspacesContainer? container) =>
-       container != null && container.engine == 'yes' && container.netMode == 'host';
- 
--  Future<void> _installAndConnect() async {
-+  Future<void> _installAndConnect({bool reinstall = false}) async {
-     if (_busy) return;
-     final l10n = context.l10n;
-     final name = _selected;
-@@ -188,11 +193,13 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
-       return;
-     }
-     final selectedContainer = _containerNamed(name);
--    final direct = _canConnectDirectly(selectedContainer);
-+    final direct = !reinstall && _canConnectDirectly(selectedContainer);
-     setState(() {
-       _busy = true;
-       _error = null;
--      _statusLine = direct ? l10n.droidspacesDirectConnect : l10n.droidspacesInstall;
-+      _statusLine = reinstall
-+          ? l10n.droidspacesReinstall
-+          : (direct ? l10n.droidspacesDirectConnect : l10n.droidspacesInstall);
-     });
-     try {
-       if (direct) {
-@@ -227,7 +234,10 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
-           desktop: _desktopEntry,
-         );
-         if (!mounted) return;
--        _appendLog('${l10n.droidspacesInstall} · $name', _output(result));
-+        _appendLog(
-+          '${reinstall ? l10n.droidspacesReinstall : l10n.droidspacesInstall} · $name',
-+          _output(result),
-+        );
-         if (!result.ok) {
-           final message = l10n.droidspacesFailed(result.code);
-           setState(() {
-@@ -453,6 +463,20 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
-             textAlign: TextAlign.center,
-             style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-           ),
-+          if (_canConnectDirectly(_containerNamed(selected ?? ''))) ...[
-+            const SizedBox(height: 8),
-+            OutlinedButton(
-+              key: const ValueKey('droidspaces-reinstall'),
-+              onPressed: _busy ? null : () => unawaited(_installAndConnect(reinstall: true)),
-+              child: Text(l10n.droidspacesReinstall),
-+            ),
-+            const SizedBox(height: 6),
-+            Text(
-+              l10n.droidspacesReinstallHint,
-+              textAlign: TextAlign.center,
-+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-+            ),
-+          ],
-         ] else if (_error != null) ...[
-           Padding(
-             padding: const EdgeInsets.symmetric(vertical: 12),
-@@ -499,6 +523,12 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
-                 onPressed: _busy ? null : widget.onRemote,
-                 child: Text(l10n.droidspacesUseRemote),
-               ),
-+            if (widget.onSkip != null)
-+              TextButton(
-+                key: const ValueKey('droidspaces-skip'),
-+                onPressed: _busy ? null : widget.onSkip,
-+                child: Text(l10n.droidspacesSkipSetup),
-+              ),
-           ],
-         ),
-       ],
-diff --git a/app/lib/ui/onboarding/runtime_setup_page.dart b/app/lib/ui/onboarding/runtime_setup_page.dart
-index 78f013d..889d030 100644
---- a/app/lib/ui/onboarding/runtime_setup_page.dart
-+++ b/app/lib/ui/onboarding/runtime_setup_page.dart
-@@ -184,6 +184,7 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
-         onDone: widget.onDroidspacesDone!,
-         onRemote: widget.onRemote,
-         onLegacy: () => setState(() => _legacyChoice = true),
-+        onSkip: widget.onDroidspacesDone,
+@@ -305,6 +305,7 @@ class _DroidspacesSetupPageState extends ConsumerState<DroidspacesSetupPage> {
+         auth: SshAuthMethod.password,
+         dshMode: SshDshMode.attachOnly,
+         remotePort: widget.port,
++        droidspacesContainer: name,
        );
-     }
-     // Choosing → installing slides forward like a step of its own.
+       final saved = await ref
+           .read(hostsProvider.notifier)
 diff --git a/app/lib/ui/settings/droidspaces_page.dart b/app/lib/ui/settings/droidspaces_page.dart
-index a57fcd5..18d1589 100644
+index 18d1589..75ef0cc 100644
 --- a/app/lib/ui/settings/droidspaces_page.dart
 +++ b/app/lib/ui/settings/droidspaces_page.dart
-@@ -494,6 +494,14 @@ class _DroidspacesPageState extends ConsumerState<DroidspacesPage> {
-     };
-     final selected = _selected;
-     final token = _token?.token;
-+    DroidspacesContainer? selectedContainer;
-+    for (final container in _containers) {
-+      if (container.name == selected) {
-+        selectedContainer = container;
-+        break;
-+      }
-+    }
-+    final engineInstalled = selectedContainer?.engine == 'yes';
- 
-     return [
-       SettingsSection(
-@@ -597,8 +605,8 @@ class _DroidspacesPageState extends ConsumerState<DroidspacesPage> {
-               key: const ValueKey('droidspaces-install'),
-               icon: AppIcons.done,
-               tinted: false,
--              title: l10n.droidspacesInstall,
--              subtitle: l10n.droidspacesInstallHint,
-+              title: engineInstalled ? l10n.droidspacesReinstall : l10n.droidspacesInstall,
-+              subtitle: engineInstalled ? l10n.droidspacesReinstallHint : l10n.droidspacesInstallHint,
-               onTap: _busy ? null : () => unawaited(_install(dryRun: false)),
-             ),
-           ],
-diff --git a/app/test/onboarding/droidspaces_setup_page_test.dart b/app/test/onboarding/droidspaces_setup_page_test.dart
-index 37c59fd..7e7c9f7 100644
---- a/app/test/onboarding/droidspaces_setup_page_test.dart
-+++ b/app/test/onboarding/droidspaces_setup_page_test.dart
-@@ -213,4 +213,104 @@ void main() {
-       debugDefaultTargetPlatformOverride = null;
-     }
-   });
--}
-\ No newline at end of file
-+
-+  testWidgets('已装引擎的容器可以重新安装，强制重写容器内服务与桌面项', (tester) async {
-+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-+    try {
-+      usePhoneSurface(tester);
-+      tester.view.physicalSize = const Size(390 * 2, 1100 * 2);
-+      final fake = _FakeDroidspacesChannel(
-+        containers: const [
-+          DroidspacesContainer(
-+            name: 'debian13',
-+            netMode: 'host',
-+            running: true,
-+            engine: 'yes',
-+            config: '/data/local/Droidspaces/Containers/debian13/container.config',
-+          ),
-+        ],
-+      );
-+      var done = 0;
-+
-+      await tester.pumpWidget(
-+        goldenApp(
-+          home: DroidspacesSetupPage(channel: fake, onDone: () => done++),
-+          brightness: Brightness.light,
-+          overrides: [
-+            secretStoreProvider.overrideWithValue(MemorySecretStore()),
-+            settingsProvider.overrideWith(
-+              () => FakeSettings(
-+                const AppSettings(loaded: true, autoStartLocal: true, autoStartLocalExplicit: true),
-+              ),
-+            ),
-+          ],
-+        ),
-+      );
-+      await tester.pumpAndSettle();
-+
-+      expect(find.text('直接连接'), findsOneWidget);
-+      await tester.ensureVisible(find.byKey(const ValueKey('droidspaces-reinstall')));
-+      await tester.tap(find.byKey(const ValueKey('droidspaces-reinstall')));
-+      await tester.pumpAndSettle();
-+
-+      expect(fake.installCalls, hasLength(1), reason: '重新安装必须真的执行 install');
-+      expect(fake.installCalls.single['container'], 'debian13');
-+      expect(fake.installCalls.single['dryRun'], false);
-+      expect(fake.installCalls.single['desktop'], isTrue);
-+      expect(fake.lifecycleCalls, isEmpty);
-+      expect(done, 1);
-+    } finally {
-+      debugDefaultTargetPlatformOverride = null;
-+    }
-+  });
-+
-+  testWidgets('可以跳过安装直接进入设置，不触发任何安装', (tester) async {
-+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-+    try {
-+      usePhoneSurface(tester);
-+      tester.view.physicalSize = const Size(390 * 2, 1100 * 2);
-+      final fake = _FakeDroidspacesChannel(
-+        containers: const [
-+          DroidspacesContainer(
-+            name: 'debian13',
-+            netMode: 'host',
-+            running: true,
-+            engine: 'no',
-+            config: '/data/local/Droidspaces/Containers/debian13/container.config',
-+          ),
-+        ],
-+      );
-+      var skipped = 0;
-+
-+      await tester.pumpWidget(
-+        goldenApp(
-+          home: DroidspacesSetupPage(
-+            channel: fake,
-+            onDone: () {},
-+            onSkip: () => skipped++,
-+          ),
-+          brightness: Brightness.light,
-+          overrides: [
-+            secretStoreProvider.overrideWithValue(MemorySecretStore()),
-+            settingsProvider.overrideWith(
-+              () => FakeSettings(
-+                const AppSettings(loaded: true, autoStartLocal: true, autoStartLocalExplicit: true),
-+              ),
-+            ),
-+          ],
-+        ),
-+      );
-+      await tester.pumpAndSettle();
-+
-+      await tester.ensureVisible(find.byKey(const ValueKey('droidspaces-skip')));
-+      await tester.tap(find.byKey(const ValueKey('droidspaces-skip')));
-+      await tester.pumpAndSettle();
-+
-+      expect(skipped, 1);
-+      expect(fake.installCalls, isEmpty);
-+      expect(fake.lifecycleCalls, isEmpty);
-+    } finally {
-+      debugDefaultTargetPlatformOverride = null;
-+    }
-+  });
-+}
+@@ -375,6 +375,7 @@ class _DroidspacesPageState extends ConsumerState<DroidspacesPage> {
+         auth: SshAuthMethod.password,
+         dshMode: SshDshMode.attachOnly,
+         remotePort: port,
++        droidspacesContainer: name,
+       );
+       final saved = await ref.read(hostsProvider.notifier).saveSsh(
+         config,
+diff --git a/app/lib/ui/shell/root_gate.dart b/app/lib/ui/shell/root_gate.dart
+index cb1e93a..089a322 100644
+--- a/app/lib/ui/shell/root_gate.dart
++++ b/app/lib/ui/shell/root_gate.dart
+@@ -21,6 +21,7 @@ import '../../state/hosts_state.dart';
+ import '../../state/notify_state.dart';
+ import '../../state/ohos_linux_state.dart';
+ import '../../state/onboarding_state.dart';
++import '../../state/phone_state.dart';
+ import '../../state/settings_state.dart';
+ import '../../state/ui_mode_state.dart';
+ import '../../ui_config/ui_skill.dart';
+@@ -375,6 +376,7 @@ class _RootGateState extends ConsumerState<RootGate> {
+   @override
+   Widget build(BuildContext context) {
+     ref.watch(automaticDiagnosticsProvider);
++    ref.watch(containerPhoneBridgeProvider);
+     final settings = ref.watch(settingsProvider);
+     final runtime = ref.watch(localRuntimeProvider.select((s) => (status: s.status, loaded: s.loaded)));
+     final prefs = ref.watch(onboardingPrefsProvider);
