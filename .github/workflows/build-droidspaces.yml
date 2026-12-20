@@ -30,8 +30,8 @@ jobs:
       - name: Apply Droidspaces changes
         run: |
           set -euo pipefail
-          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/CwD9feGKU6"
-          echo "670ac7f2d9a44f3f71afb71eaad2e91899d0306705f19a4d05fd5ba3e1213965  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-patch.tar.gz "https://aka.doubaocdn.com/s/3SODi5392C"
+          echo "f1b39f2b4374e01618b63b628aa1dfb81b58b4e151377adab219b4f1d8ac0e8e  /tmp/droidspaces-patch.tar.gz" | sha256sum -c -
           tar -xzf /tmp/droidspaces-patch.tar.gz -C .
           git status --short
 
@@ -104,7 +104,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "fix(android): wait up to 80s for DSH web token and print diagnostics"
+            git commit -m "feat(android): disable local engine auto-start after Droidspaces connect"
             git push --force origin HEAD:refs/heads/droidspaces
           fi
 
@@ -124,7 +124,7 @@ jobs:
           (cd dist && sha256sum dsh-go-2.0.0-droidspaces-arm64.apk > dsh-go-2.0.0-droidspaces-arm64.apk.sha256)
           cat dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256
           tag="droidspaces-build"
-          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds use a fixed signing key; token read now waits up to 80s for dsh web to come up and prints service/log diagnostics on failure."
+          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds use a fixed signing key; a successful Droidspaces one-tap connect now turns off Local engine › Start automatically on app open."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256 --clobber
             gh release edit "$tag" --notes "$notes"
