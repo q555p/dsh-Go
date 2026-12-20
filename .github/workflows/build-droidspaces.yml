@@ -118,6 +118,8 @@ jobs:
       - name: Build release APK
         run: |
           set -euo pipefail
+          df -h; free -m
+          sed -i 's/org.gradle.wrapper.GradleWrapperMain "\$@"/org.gradle.wrapper.GradleWrapperMain "$@" --stacktrace/' app/android/gradlew || true
           bash tooling/build-apk.sh --release --side --no-companion --build-name 2.0.0-droidspaces
           test -f app/build/app/outputs/flutter-apk/app-arm64-release.apk
 
@@ -131,7 +133,7 @@ jobs:
           (cd dist && sha256sum dsh-go-2.0.0-droidspaces-arm64.apk > dsh-go-2.0.0-droidspaces-arm64.apk.sha256)
           cat dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256
           tag="droidspaces-build"
-          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds use a fixed signing key; a successful Droidspaces one-tap connect turns off Local engine › Start automatically on app open; container desktop menus get an optional DSH launcher (toggle during install); already-installed containers connect directly without reinstalling; systemd unit creates /run/dsh-go and redirects web.log in its shell (fixes status=209/STDOUT); clicking the container desktop DSH icon resets/starts dsh-go.service when it is not running; a Reinstall action rewrites the service and desktop entry; setup can be skipped to reach Settings."
+          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds use a fixed signing key; a successful Droidspaces one-tap connect turns off Local engine › Start automatically on app open; container desktop menus get an optional DSH launcher (toggle during install); already-installed containers connect directly without reinstalling; systemd unit creates /run/dsh-go and redirects web.log in its shell (fixes status=209/STDOUT); clicking the container desktop DSH icon resets/starts dsh-go.service when it is not running; a Reinstall action rewrites the service and desktop entry; setup can be skipped to reach Settings; Droidspaces install includes an optional Android phone control bridge toggle, letting container DSH use phone tools."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256 --clobber
             gh release edit "$tag" --notes "$notes"
