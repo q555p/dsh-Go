@@ -14,18 +14,25 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Decode patch payload
+      - name: Decode and publish patch payload
         run: |
           set -euo pipefail
           if [ -f tooling/droidspaces-ui.patch.xz.b64 ]; then
             base64 -d tooling/droidspaces-ui.patch.xz.b64 | xz -dc > tooling/droidspaces-ui.patch
           fi
+          cp tooling/droidspaces-ui.patch /tmp/dsh-go-new.patch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add tooling/droidspaces-ui.patch
-          if git diff --cached --quiet; then
-            echo "patch already up to date"
-          else
+          if ! git diff --cached --quiet; then
             git commit -m "chore: decode droidspaces UI patch"
             git push origin HEAD:refs/heads/droidspaces-build
+          fi
+          git fetch --no-tags origin droidspaces
+          git checkout -B droidspaces-patch-sync origin/droidspaces
+          cp /tmp/dsh-go-new.patch tooling/droidspaces-ui.patch
+          git add tooling/droidspaces-ui.patch
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update Droidspaces patch payload"
+            git push origin HEAD:refs/heads/droidspaces
           fi
