@@ -1,0 +1,63 @@
+name: Publish Droidspaces r14 release
+
+on:
+  push:
+    branches: [release-r14]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify r14 APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download droidspaces-build -R "$GITHUB_REPOSITORY" --pattern 'dsh-go-2.0.0-droidspaces-arm64.apk*' --dir dist --clobber
+          mv dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-r14-arm64.apk
+          actual=$(sha256sum dist/dsh-go-2.0.0-droidspaces-r14-arm64.apk | awk '{print $1}')
+          expected='39ab64df7472af6ed3dde2aefda02c7fc931a0f3b6deeeff8de5bae9fd51447c'
+          test "$actual" = "$expected"
+          printf '%s  %s\n' "$actual" 'dsh-go-2.0.0-droidspaces-r14-arm64.apk' > dist/dsh-go-2.0.0-droidspaces-r14-arm64.apk.sha256
+          cat dist/dsh-go-2.0.0-droidspaces-r14-arm64.apk.sha256
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          ## DSH Go 2.0.0 Droidspaces r14 · 手机操控桥接版
+
+          arm64-v8a 侧载版：包名 `io.github.ccch1mneyyy.dsh_app.test`，应用名「DSH Go 测试」，可直接覆盖 r12；签名证书 SHA-256：`7d18e2f9d6cd3c5977115dc16e3ac1cf8505fbcfdb36e74907aa91eea043823a`。
+
+          ### 更新内容
+
+          - Droidspaces 容器安装新增「自动接入手机操控桥接」开关（默认开启，关闭传 `--no-phone`）。
+          - 开启后安装脚本在容器内写入 `/opt/dsh-app/phone/relay.cjs` 与 `phone.patch.yml`，并让 `dsh-go.service` 追加 `--patch /opt/dsh-app/phone/phone.patch.yml`。
+          - App 在 Droidspaces 主机下启动 PhoneBridge 回环 TCP（token 校验、允许容器 root UID），并写入 `bridge.json`；容器 DSH 的 `mcp__phone__*` 工具（读屏、点击等）复用 App 原生无障碍与 OCR。
+          - 手机操控页放行 Droidspaces 主机；「读一下当前屏幕」按钮直接由 App 本机读取，不经过容器或 SSH；真正的远程 SSH/relay 主机仍保持拦截。
+          - 修复构建流程补丁同步：decode workflow 同时更新 `droidspaces` 分支上的 `tooling/droidspaces-ui.patch`，避免构建时被旧补丁覆盖。
+
+          ### 文件
+
+          - `dsh-go-2.0.0-droidspaces-r14-arm64.apk`
+          - `dsh-go-2.0.0-droidspaces-r14-arm64.apk.sha256`
+
+          SHA-256：`39ab64df7472af6ed3dde2aefda02c7fc931a0f3b6deeeff8de5bae9fd51447c`
+
+          ### 使用提示
+
+          覆盖安装新 APK 后，对 `debian13` 点一次「重新安装」（保持「自动接入手机操控桥接」开启），更新容器内 relay、phone patch 和 systemd unit，再连接使用。
+          EOF
+          tag="v2.0.0-droidspaces-r14"
+          title="DSH Go 2.0.0 Droidspaces r14（手机操控桥接）"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/dsh-go-2.0.0-droidspaces-r14-arm64.apk dist/dsh-go-2.0.0-droidspaces-r14-arm64.apk.sha256 -R "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md
+          else
+            gh release create "$tag" dist/dsh-go-2.0.0-droidspaces-r14-arm64.apk dist/dsh-go-2.0.0-droidspaces-r14-arm64.apk.sha256 -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
+          fi
