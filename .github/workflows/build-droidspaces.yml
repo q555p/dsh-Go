@@ -32,8 +32,8 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin main
           git checkout --force FETCH_HEAD
-          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-overlay.tar.gz "https://aka.doubaocdn.com/s/K6PclITBee"
-          echo "18727246e37ee74efff278a8572f29ca18a107b92362c4ce6616b63801915979  /tmp/droidspaces-overlay.tar.gz" | sha256sum -c -
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-overlay.tar.gz "https://aka.doubaocdn.com/s/VFqI8DVnGa"
+          echo "aa7512081f7ab0599fef54885b8b599c65448846db42d455733a23e73d4b7d55  /tmp/droidspaces-overlay.tar.gz" | sha256sum -c -
           tar -xzf /tmp/droidspaces-overlay.tar.gz -C .
           git status --short | head
 
