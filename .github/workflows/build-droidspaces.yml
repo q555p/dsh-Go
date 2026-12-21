@@ -30,17 +30,23 @@ jobs:
       - name: Sync Droidspaces source
         run: |
           set -euo pipefail
-          git fetch --no-tags origin droidspaces
-          git checkout FETCH_HEAD -- .
-          if [ -f tooling/droidspaces-ui.patch ]; then
-            if git apply --check tooling/droidspaces-ui.patch; then
-              git apply tooling/droidspaces-ui.patch
-              echo "applied tooling/droidspaces-ui.patch"
-            else
-              echo "tooling/droidspaces-ui.patch already applied"
-            fi
+          git fetch --no-tags origin main
+          git checkout --force FETCH_HEAD
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-overlay.tar.gz "https://aka.doubaocdn.com/s/K6PclITBee"
+          echo "18727246e37ee74efff278a8572f29ca18a107b92362c4ce6616b63801915979  /tmp/droidspaces-overlay.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/droidspaces-overlay.tar.gz -C .
+          git status --short | head
+
+      - name: Save patched source on branch droidspaces
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "feat(android): sync Droidspaces customizations onto upstream v2.2.0"
+            git push --force origin HEAD:refs/heads/droidspaces
           fi
-          git status --short
 
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
@@ -79,20 +85,21 @@ jobs:
           set -euo pipefail
           flutter pub get --enforce-lockfile
           python3 tool/l10n_merge.py
+          base64 -d ../tooling/droidspaces-side.p12.b64 > ../tooling/droidspaces-side.p12
           printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > android/local.properties
-          cat > android/key.properties <<EOF
+          cat > android/key.properties <<KEYEOF
           storeFile=$GITHUB_WORKSPACE/tooling/droidspaces-side.p12
           storePassword=dshside2026
           keyAlias=dshside
           keyPassword=dshside2026
-          EOF
+          KEYEOF
 
-      - name: Stage runtime bundle from the official v2.0.0 APK
+      - name: Stage runtime bundle from the official v2.2.0 APK
         run: |
           set -euo pipefail
           rm -rf /tmp/dsh-official
           mkdir -p /tmp/dsh-official runtime/out/arm64-v8a/assets/runtime runtime/out/arm64-v8a/jniLibs/arm64-v8a
-          curl -fL --retry 3 --retry-delay 2 -o /tmp/dsh-official.apk "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v2.0.0/dsh-go-2.0.0-arm64.apk"
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/dsh-official.apk "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v2.2.0/dsh-go-2.2.0-arm64.apk"
           unzip -q /tmp/dsh-official.apk \
             'assets/runtime/*' \
             'lib/arm64-v8a/libproot.so' \
@@ -104,44 +111,43 @@ jobs:
           cp -a /tmp/dsh-official/lib/arm64-v8a/*.so runtime/out/arm64-v8a/jniLibs/arm64-v8a/
           python3 -I tooling/check_runtime_bundle.py arm64
 
-      - name: Save patched source on branch droidspaces
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if ! git diff --cached --quiet; then
-            git commit -m "feat(android): reinstall option and skip setup"
-            git push --force origin HEAD:refs/heads/droidspaces
-          fi
-
       - name: Build release APK
         run: |
           set -euo pipefail
           df -h; free -m
-          sed -i 's/org.gradle.wrapper.GradleWrapperMain "\$@"/org.gradle.wrapper.GradleWrapperMain "$@" --stacktrace/' app/android/gradlew || true
-          bash tooling/build-apk.sh --release --side --no-companion --build-name 2.0.0-droidspaces
+          bash tooling/build-apk.sh --release --side --no-companion --build-name 2.2.0-droidspaces
           test -f app/build/app/outputs/flutter-apk/app-arm64-release.apk
 
-      - name: Publish release asset
+      - name: Publish release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/app/outputs/flutter-apk/app-arm64-release.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk
-          (cd dist && sha256sum dsh-go-2.0.0-droidspaces-arm64.apk > dsh-go-2.0.0-droidspaces-arm64.apk.sha256)
-          cat dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256
-          tag="droidspaces-build"
-          notes="Custom arm64 side build (package io.github.ccch1mneyyy.dsh_app.test, app name DSH Go 测试). Installs next to official DSH Go. Fixed Droidspaces install failure on symlink tar listings; side builds use a fixed signing key; a successful Droidspaces one-tap connect turns off Local engine › Start automatically on app open; container desktop menus get an optional DSH launcher (toggle during install); already-installed containers connect directly without reinstalling; systemd unit creates /run/dsh-go and redirects web.log in its shell (fixes status=209/STDOUT); clicking the container desktop DSH icon resets/starts dsh-go.service when it is not running; a Reinstall action rewrites the service and desktop entry; setup can be skipped to reach Settings; Droidspaces install includes an optional Android phone control bridge toggle, letting container DSH use phone tools."
+          cp app/build/app/outputs/flutter-apk/app-arm64-release.apk dist/dsh-go-2.2.0-droidspaces-arm64.apk
+          (cd dist && sha256sum dsh-go-2.2.0-droidspaces-arm64.apk > dsh-go-2.2.0-droidspaces-arm64.apk.sha256)
+          cat dist/dsh-go-2.2.0-droidspaces-arm64.apk.sha256
+          notes=$(cat <<'NOTES'
+          Custom arm64 side build based on upstream DSH Go v2.2.0 (9e3c1e2e), package io.github.ccch1mneyyy.dsh_app.test (app name DSH Go 测试), installs next to official DSH Go with the same fixed signing key.
+
+          Includes Droidspaces container integration: auto-scan and one-tap install of the patched DSH engine, direct connect for already-installed containers, reinstall and skip-setup options, optional desktop DSH launcher, optional Android phone control bridge (relay + phone patch), systemd unit fixes, and automatic container phone bridge startup from the App.
+          NOTES
+          )
+          tag="v2.2.0-droidspaces-r15"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256 --clobber
-            gh release edit "$tag" --notes "$notes"
+            gh release upload "$tag" dist/dsh-go-2.2.0-droidspaces-arm64.apk dist/dsh-go-2.2.0-droidspaces-arm64.apk.sha256 --clobber
+            gh release edit "$tag" --title "DSH Go 2.2.0 Droidspaces r15" --notes "$notes"
           else
-            gh release create "$tag" dist/dsh-go-2.0.0-droidspaces-arm64.apk dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256 \
-              --prerelease \
-              --title "DSH Go 2.0.0 Droidspaces build" \
-              --notes "$notes"
+            gh release create "$tag" dist/dsh-go-2.2.0-droidspaces-arm64.apk dist/dsh-go-2.2.0-droidspaces-arm64.apk.sha256 \
+              --title "DSH Go 2.2.0 Droidspaces r15" --notes "$notes"
+          fi
+          roll="droidspaces-build"
+          if gh release view "$roll" >/dev/null 2>&1; then
+            gh release upload "$roll" dist/dsh-go-2.2.0-droidspaces-arm64.apk dist/dsh-go-2.2.0-droidspaces-arm64.apk.sha256 --clobber
+            gh release edit "$roll" --title "DSH Go 2.2.0 Droidspaces build" --notes "$notes"
+          else
+            gh release create "$roll" dist/dsh-go-2.2.0-droidspaces-arm64.apk dist/dsh-go-2.2.0-droidspaces-arm64.apk.sha256 \
+              --prerelease --title "DSH Go 2.2.0 Droidspaces build" --notes "$notes"
           fi
 
       - name: Upload workflow artifact
@@ -149,6 +155,6 @@ jobs:
         with:
           name: dsh-go-droidspaces-arm64
           path: |
-            dist/dsh-go-2.0.0-droidspaces-arm64.apk
-            dist/dsh-go-2.0.0-droidspaces-arm64.apk.sha256
+            dist/dsh-go-2.2.0-droidspaces-arm64.apk
+            dist/dsh-go-2.2.0-droidspaces-arm64.apk.sha256
           retention-days: 14
