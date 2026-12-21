@@ -161,6 +161,20 @@ void main() {
       expect(secrets.values, isEmpty);
     });
 
+    test('refreshing a container token updates only the stored attach token', () async {
+      final c = container();
+      await loaded(c);
+      final hosts = c.read(hostsProvider.notifier);
+      final config = sampleSsh.copyWith(dshMode: SshDshMode.attachOnly, remotePort: 4080);
+      await hosts.saveSsh(config, secrets: const SshSecrets(password: 'pw', attachToken: 'old-token'));
+      expect(await hosts.updateAttachToken(config.id, 'new-token'), isTrue);
+      final secretsNow = await hosts.loadSecrets(config.id);
+      expect(secretsNow.attachToken, 'new-token');
+      expect(secretsNow.password, 'pw');
+      expect(secrets.values[SshSecrets.attachTokenKey(config.id)], 'new-token');
+      expect(await hosts.updateAttachToken(config.id, '  '), isFalse);
+    });
+
     test('switching back to managed mode drops the attach token', () async {
       final c = container();
       await loaded(c);

@@ -35,6 +35,18 @@ List<String> _strings(Object? v) => v is List
       ]
     : const [];
 
+/// Tells native phone control which Droidspaces container's DSH should get the phone bridge.
+Future<void> startContainerPhoneBridge(String container) async {
+  if (kIsWeb || !Platform.isAndroid) return;
+  final name = container.trim();
+  if (name.isEmpty) return;
+  try {
+    await const MethodChannel('dsh/phone').invokeMethod<void>('startContainerBridge', {'container': name});
+  } catch (_) {
+    // Old native builds or unit tests without the phone module: nothing to configure.
+  }
+}
+
 /// Shown when the native module isn't in this build (or hasn't registered yet).
 String get phoneNotReadyReason => appL10n.statePhoneNotReady;
 

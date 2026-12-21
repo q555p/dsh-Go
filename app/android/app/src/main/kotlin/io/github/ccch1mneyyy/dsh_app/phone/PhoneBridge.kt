@@ -50,6 +50,8 @@ class PhoneBridge(
 ) {
     class EndWork(val reply: String, val finish: () -> Unit)
     @Volatile private var running = false
+    /** When true (Droidspaces container mode), root-owned loopback peers in the container may connect. */
+    @Volatile private var allowRoot = false
     private var local: LocalServerSocket? = null
     private var tcp: ServerSocket? = null
     private val open = Collections.synchronizedSet(HashSet<Closeable>())
@@ -78,8 +80,9 @@ class PhoneBridge(
 
     /** Binds a fresh abstract socket (and TCP when [withTcp]); returns what the relay needs. */
     @Synchronized
-    fun start(withTcp: Boolean): PhoneGuest.Endpoint {
+    fun start(withTcp: Boolean, allowRoot: Boolean = false): PhoneGuest.Endpoint {
         stop()
+        this.allowRoot = allowRoot
         val token = hex(32)
         var name: String? = null
         var lastError: Exception? = null
@@ -183,7 +186,8 @@ class PhoneBridge(
                 return
             }
             val uid = loopbackPeerUid(sock.port, s.localPort)
-            if (uid != null && uid != Process.myUid()) {
+            val self = Process.myUid()
+            if (uid != null && uid != self && !(allowRoot && uid == 0)) {
                 log("[dsh-app] phone bridge: refused a tcp connection from uid $uid")
                 runCatching { sock.close() }
                 continue

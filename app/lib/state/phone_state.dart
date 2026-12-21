@@ -536,8 +536,26 @@ final phoneBlockerProvider = Provider<PhoneBlocker?>((ref) {
   if (ref.watch(localRuntimeProvider.select((s) => s.status.inSafeMode))) {
     return PhoneBlocker.safeMode;
   }
-  if (!ref.watch(activeHostProvider).isLocal) return PhoneBlocker.remoteHost;
+  final active = ref.watch(activeHostProvider);
+  if (!active.isLocal) {
+    final host = active.kind == HostKind.ssh ? ref.watch(hostsProvider).sshById(active.id) : null;
+    if (host?.droidspacesName == null) return PhoneBlocker.remoteHost;
+  }
   return null;
+});
+
+/// Keeps the native phone bridge and the active Droidspaces container in sync.
+/// RootGate watches this once so the bridge starts before the user opens phone settings.
+final containerPhoneBridgeProvider = Provider<void>((ref) {
+  void sync() {
+    final active = ref.read(activeHostProvider);
+    if (active.kind != HostKind.ssh) return;
+    final container = ref.read(hostsProvider).sshById(active.id)?.droidspacesName;
+    if (container != null) unawaited(startContainerPhoneBridge(container));
+  }
+  ref.listen(activeHostProvider, (_, _) => sync());
+  ref.listen(hostsProvider, (_, _) => sync());
+  sync();
 });
 
 /// A first-run 确认方式 still pending ([PhoneController.chooseConfirmMode]) is

@@ -24,6 +24,7 @@ import '../../state/hosts_state.dart';
 import '../../state/notify_state.dart';
 import '../../state/ohos_linux_state.dart';
 import '../../state/onboarding_state.dart';
+import '../../state/phone_state.dart';
 import '../../state/settings_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../../ui_config/ui_skill.dart';
@@ -335,6 +336,17 @@ class _RootGateState extends ConsumerState<RootGate> {
     _goTo(null);
   }
 
+  /// Android first run: a Droidspaces container now hosts the patched DSH and
+  /// its loopback SSH host is already saved and selected. Finish onboarding
+  /// without installing the proot runtime or starting the local engine.
+  void _afterDroidspaces() {
+    _autoStartDone = true;
+    unawaited(_prefs.setLocalDeclined(true));
+    unawaited(_prefs.setSetupStep(null));
+    unawaited(ref.read(notifyChannelProvider).status().then<void>((_) {}, onError: (_) {}));
+    _goTo(null);
+  }
+
   /// Writes the diagnostics snapshot once per engine run, after the frame that saw it.
   /// Widget tests have no rootfs and must not leave diagnostics timeouts behind.
   void _publishDiagnostics() {
@@ -388,6 +400,7 @@ class _RootGateState extends ConsumerState<RootGate> {
   @override
   Widget build(BuildContext context) {
     ref.watch(automaticDiagnosticsProvider);
+    ref.watch(containerPhoneBridgeProvider);
     // Watch only the one-way startup readiness flags so post-launch setting or
     // runtime-field edits do not rebuild the app root.
     final settingsLoaded = ref.watch(settingsProvider.select((s) => s.loaded));
@@ -492,6 +505,7 @@ class _RootGateState extends ConsumerState<RootGate> {
           onAppearanceDone: _afterAppearance,
           onAccessDone: _afterAccess,
           onFinished: _afterFinishing,
+          onDroidspacesDone: _afterDroidspaces,
           onRemote: _useRemote,
           onWelcomeDone: () {
             unawaited(ref.read(onboardingPrefsProvider.notifier).markWelcomeSeen());

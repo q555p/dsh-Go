@@ -28,6 +28,7 @@ class SshHostConfig {
     this.workingDirectory,
     this.hostKeyType,
     this.hostKeyFingerprint,
+    this.droidspacesContainer,
   });
 
   /// Stable id (`ssh-<hex>`); also the secret-store namespace.
@@ -63,6 +64,21 @@ class SshHostConfig {
   final String? hostKeyType;
   final String? hostKeyFingerprint;
 
+  /// Droidspaces container name when this host is a loopback container engine.
+  final String? droidspacesContainer;
+
+  /// Container name for Droidspaces hosts, including hosts saved before the marker existed.
+  String? get droidspacesName {
+    final marked = droidspacesContainer?.trim();
+    if (marked != null && marked.isNotEmpty) return marked;
+    const prefix = 'Droidspaces · ';
+    if (host == '127.0.0.1' && user == 'root' && dshMode == SshDshMode.attachOnly && name.startsWith(prefix)) {
+      final parsed = name.substring(prefix.length).trim();
+      if (parsed.isNotEmpty) return parsed;
+    }
+    return null;
+  }
+
   String get address => port == 22 ? '$user@$host' : '$user@$host:$port';
 
   bool get usesDefaultCommand => launchCommand.trim() == defaultDshLaunchCommand;
@@ -88,6 +104,7 @@ class SshHostConfig {
     String? Function()? workingDirectory,
     String? Function()? hostKeyType,
     String? Function()? hostKeyFingerprint,
+    String? Function()? droidspacesContainer,
   }) {
     final moved = (host != null && host != this.host) || (port != null && port != this.port);
     return SshHostConfig(
@@ -105,6 +122,7 @@ class SshHostConfig {
       workingDirectory: workingDirectory != null ? workingDirectory() : this.workingDirectory,
       hostKeyType: hostKeyType != null ? hostKeyType() : (moved ? null : this.hostKeyType),
       hostKeyFingerprint: hostKeyFingerprint != null ? hostKeyFingerprint() : (moved ? null : this.hostKeyFingerprint),
+      droidspacesContainer: droidspacesContainer != null ? droidspacesContainer() : this.droidspacesContainer,
     );
   }
 
@@ -123,6 +141,7 @@ class SshHostConfig {
     if (workingDirectory != null) 'workingDirectory': workingDirectory,
     if (hostKeyType != null) 'hostKeyType': hostKeyType,
     if (hostKeyFingerprint != null) 'hostKeyFingerprint': hostKeyFingerprint,
+    if (droidspacesContainer != null) 'droidspacesContainer': droidspacesContainer,
   };
 
   static SshHostConfig? fromJson(Object? raw) {
@@ -158,6 +177,7 @@ class SshHostConfig {
       joinHive: raw['joinHive'] == true,
       hostKeyType: raw['hostKeyType'] as String?,
       hostKeyFingerprint: raw['hostKeyFingerprint'] as String?,
+      droidspacesContainer: raw['droidspacesContainer'] as String?,
     );
   }
 
@@ -183,12 +203,13 @@ class SshHostConfig {
       other.joinHive == joinHive &&
       other.workingDirectory == workingDirectory &&
       other.hostKeyType == hostKeyType &&
-      other.hostKeyFingerprint == hostKeyFingerprint;
+      other.hostKeyFingerprint == hostKeyFingerprint &&
+      other.droidspacesContainer == droidspacesContainer;
 
   @override
   int get hashCode =>
       Object.hash(id, name, host, port, user, auth, launchCommand, dshMode, remotePort, compression, joinHive,
-          workingDirectory, hostKeyType, hostKeyFingerprint);
+          workingDirectory, hostKeyType, hostKeyFingerprint, droidspacesContainer);
 }
 
 /// The secret material for one SSH host, loaded from the [SecretStore].

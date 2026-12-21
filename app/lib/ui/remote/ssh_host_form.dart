@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
+import '../../remote/ssh/droidspaces_token.dart';
 import '../../remote/ssh/ssh_link.dart';
 import '../../state/android_features.dart';
 import '../../state/attachments.dart';
@@ -313,6 +314,9 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     final link = SshHostLink(
       config: config,
       loadSecrets: () async => secrets,
+      refreshAttachToken: config.dshMode == SshDshMode.attachOnly && config.droidspacesName != null
+          ? (transport) => refreshDroidspacesAttachToken(transport, port: config.remotePort)
+          : null,
       promptHostKey: (prompt) async => mounted && await confirmHostKey(context, prompt),
       pinHostKey: (key) async {
         if (mounted) {

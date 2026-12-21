@@ -24,6 +24,10 @@ typedef HostKeyPrompter = Future<bool> Function(HostKeyPrompt prompt);
 /// Persists a newly trusted key for the host.
 typedef HostKeyPinner = Future<void> Function(PresentedHostKey key);
 
+/// Reads the current launch token of an attach-only Droidspaces host over the
+/// authenticated SSH connection (the container restarts mint a new token).
+typedef AttachTokenRefresher = Future<String?> Function(SshTransport transport);
+
 /// Logs in to the `dsh web` behind the tunnel.
 typedef DshClientConnector = Future<DshClient> Function({
   required Uri baseUri,
@@ -59,6 +63,7 @@ class SshHostLink implements HostLink {
   SshHostLink({
     required this._config,
     required this._loadSecrets,
+    this.refreshAttachToken,
     this.promptHostKey,
     this.pinHostKey,
     SshTransportFactory? transportFactory,
@@ -78,6 +83,10 @@ class SshHostLink implements HostLink {
 
   SshHostConfig _config;
   final Future<SshSecrets> Function() _loadSecrets;
+
+  /// Droidspaces attach-only hosts only: fetches the container's current DSH
+  /// launch token instead of relying on a token cached before the last restart.
+  final AttachTokenRefresher? refreshAttachToken;
   final HostKeyPrompter? promptHostKey;
   final HostKeyPinner? pinHostKey;
   final SshTransportFactory _transportFactory;
@@ -295,7 +304,16 @@ class SshHostLink implements HostLink {
     try {
       final RemoteDshEndpoint endpoint;
       if (_config.dshMode == SshDshMode.attachOnly) {
-        final token = (secrets ?? await _loadSecrets()).attachToken?.trim();
+        var token = (secrets ?? await _loadSecrets()).attachToken?.trim();
+        final refresher = refreshAttachToken;
+        if (refresher != null && _config.droidspacesName != null) {
+          try {
+            final current = (await refresher(transport))?.trim();
+            if (current != null && current.isNotEmpty) token = current;
+          } catch (_) {
+            // The cached token remains the fallback when the container cannot be queried.
+          }
+        }
         _checkOpen();
         if (_config.remotePort < 1 || _config.remotePort > 65535 || token == null || token.isEmpty) {
           throw HostLinkError(HostLinkErrorKind.loginFailed, appL10n.remoteErrAttachSettings);

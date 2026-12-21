@@ -229,6 +229,19 @@ class HostsController extends Notifier<HostsState> {
     );
   }
 
+  /// Replaces only the cached DSH launch token after a Droidspaces container
+  /// restarts and mints a new one. Leaves the SSH password/key untouched.
+  Future<bool> updateAttachToken(String id, String token) async {
+    final trimmed = token.trim();
+    if (trimmed.isEmpty) return false;
+    try {
+      await _secrets.write(SshSecrets.attachTokenKey(id), trimmed);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Editors need a complete read before writing the loaded credentials back.
   Future<SshSecrets> loadSecrets(String id, {bool throwOnReadError = false}) async {
     Future<String?> get(String key) async {

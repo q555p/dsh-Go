@@ -13,6 +13,7 @@ import '../remote/computer/unified_computer_link.dart';
 import '../remote/link_status.dart';
 import '../remote/network_watch.dart';
 import '../remote/relay/relay_backend.dart';
+import '../remote/ssh/droidspaces_token.dart';
 import '../remote/ssh/ssh_link.dart';
 import '../remote/ssh/ssh_transport.dart';
 import '../runtime/runtime_bridge.dart';
@@ -206,9 +207,17 @@ typedef SshLinkFactory = SshHostLink Function(Ref ref, SshHostConfig config);
 final sshLinkFactoryProvider = Provider<SshLinkFactory>(
   (ref) => (ref, config) {
     final hosts = ref.read(hostsProvider.notifier);
+    final droidspaces = config.dshMode == SshDshMode.attachOnly && config.droidspacesName != null;
     return SshHostLink(
       config: config,
       loadSecrets: () => hosts.loadSecrets(config.id),
+      refreshAttachToken: droidspaces
+          ? (transport) async {
+              final token = await refreshDroidspacesAttachToken(transport, port: config.remotePort);
+              if (token != null) await hosts.updateAttachToken(config.id, token);
+              return token;
+            }
+          : null,
       pinHostKey: (key) => hosts.pinHostKey(config.id, key),
       transportFactory: ref.read(sshTransportFactoryProvider),
       // No prompt here: a host becomes active only after its key was

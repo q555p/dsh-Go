@@ -11941,6 +11941,259 @@ class L10nZh extends L10n {
   String get systemImeMemory => '证据只放内存、重启即清，新采集会覆盖旧的。仅在手动「让 AI 看诊断」或导出 ZIP 时附带；清除不影响已导出的文件。';
 
   @override
+  String get droidspacesTitle => 'Droidspaces 容器';
+
+  @override
+  String get droidspacesEntryHint => '复用已安装的 Droidspaces 容器运行打补丁 DSH';
+
+  @override
+  String get droidspacesSubtitle => '扫描已安装的容器，选择一个后自动侧载 dsh-Go 的打补丁 DSH 引擎；不会新建容器。';
+
+  @override
+  String get droidspacesSearchKw => 'Droidspaces,容器,引擎,侧载,SSH';
+
+  @override
+  String get droidspacesEnvTitle => '环境';
+
+  @override
+  String get droidspacesRoot => 'Root 权限';
+
+  @override
+  String get droidspacesRootChecking => '检测中…';
+
+  @override
+  String get droidspacesRootOk => '已授权';
+
+  @override
+  String get droidspacesRootDenied => '未授权';
+
+  @override
+  String get droidspacesScriptFailed => '脚本写入失败';
+
+  @override
+  String get droidspacesRefresh => '重新检测并扫描';
+
+  @override
+  String get droidspacesEnvFooter => '需要 Root（SukiSU / KernelSU）和 /data/local/Droidspaces。容器引擎脚本会通过 root shell 执行。';
+
+  @override
+  String get droidspacesContainersTitle => '选择容器';
+
+  @override
+  String get droidspacesContainersFooter => '只列出已安装的容器（Containers/*/container.config），包括已停止的容器。';
+
+  @override
+  String get droidspacesScanning => '正在扫描已安装容器…';
+
+  @override
+  String droidspacesScanSummary(int count) {
+    return '发现 $count 个已安装容器';
+  }
+
+  @override
+  String get droidspacesEmpty => '未发现已安装的 Droidspaces 容器';
+
+  @override
+  String get droidspacesEmptyHint => '先在 Droidspaces 中安装一个容器，再回来刷新扫描';
+
+  @override
+  String get droidspacesRunning => '运行中';
+
+  @override
+  String get droidspacesStopped => '已停止';
+
+  @override
+  String get droidspacesEngineYes => '引擎已装';
+
+  @override
+  String get droidspacesEnginePartial => '引擎部分';
+
+  @override
+  String get droidspacesEngineUnknown => '引擎未知';
+
+  @override
+  String get droidspacesEngineNo => '引擎未装';
+
+  @override
+  String get droidspacesInstallTitle => '安装打补丁 DSH';
+
+  @override
+  String get droidspacesInstallFooter =>
+      '首次使用会从安装包释放内置 runtime 到 /data/local/tmp/dsh-go-app。非 Host 网络会被切换为 net_mode=host（先备份 container.config），因为 DSH 只监听 127.0.0.1。';
+
+  @override
+  String get droidspacesPortLabel => 'DSH 端口';
+
+  @override
+  String get droidspacesPortHint => '容器内 DSH 监听端口，默认 3080';
+
+  @override
+  String get droidspacesSshPortLabel => 'SSH 端口';
+
+  @override
+  String get droidspacesSshPortHint => 'dsh-Go 只连接模式使用的本机回环 SSH 端口，默认 8022';
+
+  @override
+  String get droidspacesHostNet => '切换为 Host 网络';
+
+  @override
+  String get droidspacesHostNetHint => '容器不是 host 网络时，安装前自动把 net_mode 改为 host 并重启容器';
+
+  @override
+  String get droidspacesDesktopEntry => '添加容器桌面 DSH 启动项';
+
+  @override
+  String get droidspacesDesktopEntryHint => '在容器桌面应用菜单里添加 DSH 图标，点击自动带登录令牌打开 Web 界面（需要容器内装有浏览器）';
+
+  @override
+  String get droidspacesPhoneBridge => '自动接入手机操控桥接';
+
+  @override
+  String get droidspacesPhoneBridgeHint => '在容器 DSH 中自动挂载手机操控桥接；关闭后容器内不启用手机操控';
+
+  @override
+  String get droidspacesPreview => '预演安装（dry-run）';
+
+  @override
+  String get droidspacesPreviewHint => '只检查归档与容器，不写入';
+
+  @override
+  String get droidspacesInstall => '安装打补丁 DSH';
+
+  @override
+  String get droidspacesInstallHint => '把引擎层写入所选容器并启用 dsh-go.service';
+
+  @override
+  String get droidspacesInvalidPort => '端口必须是 1–65535 的数字';
+
+  @override
+  String get droidspacesBusy => '有操作正在进行…';
+
+  @override
+  String get droidspacesPreviewDone => '预演完成';
+
+  @override
+  String get droidspacesInstallDone => '安装完成';
+
+  @override
+  String droidspacesFailed(int code) {
+    return '失败（退出码 $code）';
+  }
+
+  @override
+  String get droidspacesAfterTitle => '运行与接入';
+
+  @override
+  String get droidspacesAfterFooter =>
+      '安装完成后可读取登录令牌，并把本机回环 SSH 主机自动写入 dsh-Go 的「远程主机」，使用「只连接」模式。一键连接成功后会自动关闭「本机引擎 › 打开 App 时自动启动」。';
+
+  @override
+  String get droidspacesToken => 'DSH 登录令牌';
+
+  @override
+  String get droidspacesTokenHint => '从容器内 /run/dsh-go/web.log 读取；点按复制';
+
+  @override
+  String get droidspacesTokenCopied => '已复制登录令牌';
+
+  @override
+  String get droidspacesAddHost => '添加为 dsh-Go SSH 主机';
+
+  @override
+  String get droidspacesAddHostHint => '启用容器内回环 sshd、设置随机 root 密码，并保存「只连接」主机';
+
+  @override
+  String droidspacesAddHostDone(String name, int port) {
+    return '已保存 SSH 主机「$name」（127.0.0.1:$port，只连接）';
+  }
+
+  @override
+  String get droidspacesStatus => '查看容器与引擎状态';
+
+  @override
+  String get droidspacesStatusHint => 'systemd 单元、健康检查和容器运行状态';
+
+  @override
+  String get droidspacesStart => '启动容器';
+
+  @override
+  String get droidspacesRestart => '重启容器';
+
+  @override
+  String get droidspacesStop => '停止容器';
+
+  @override
+  String droidspacesActionDone(String action) {
+    return '$action 完成';
+  }
+
+  @override
+  String get droidspacesLogTitle => '输出';
+
+  @override
+  String get droidspacesCopyLog => '复制输出';
+
+  @override
+  String get droidspacesLogCopied => '已复制输出';
+
+  @override
+  String get droidspacesCopyEmpty => '没有可复制的内容';
+
+  @override
+  String get droidspacesSelectFirst => '请先选择一个容器';
+
+  @override
+  String get droidspacesRootRequired => '需要 Root 权限：请在 SukiSU / KernelSU 中授权本应用后重试';
+
+  @override
+  String get droidspacesArchiveMissing => '安装包缺少内置运行时资产';
+
+  @override
+  String get droidspacesSshFailed => '启用 SSH 失败，请确认容器内已安装 openssh-server';
+
+  @override
+  String get droidspacesPasswordFailed => '设置容器 root 密码失败';
+
+  @override
+  String get droidspacesHostSaveFailed => '保存 SSH 主机失败';
+
+  @override
+  String get droidspacesTokenRequired => '请先读取到 DSH 登录令牌，再添加 SSH 主机';
+
+  @override
+  String get droidspacesPlatformUnsupported => '此功能仅在 Android 上可用';
+
+  @override
+  String get droidspacesDirectConnect => '直接连接';
+
+  @override
+  String get droidspacesAlreadyInstalled => '检测到容器里已安装打补丁的 DSH，将跳过重复安装，直接读取登录令牌并接入 SSH 主机。';
+
+  @override
+  String get droidspacesOneTap => '一键安装并连接';
+
+  @override
+  String get droidspacesOneTapHint => '自动安装打补丁 DSH、启动服务并接入本机 SSH 主机（只连接）。';
+
+  @override
+  String get droidspacesReinstall => '重新安装';
+
+  @override
+  String get droidspacesReinstallHint => '用当前脚本重写容器里的 dsh-go.service 与桌面启动项，已装的引擎会被覆盖更新。';
+
+  @override
+  String get droidspacesReinstallDone => '已重新安装并连接';
+
+  @override
+  String get droidspacesUseLegacy => '使用原生本机运行环境';
+
+  @override
+  String get droidspacesUseRemote => '改用远程主机';
+
+  @override
+  String get droidspacesSkipSetup => '先不安装，跳过';
+
+  @override
   String get engineNewChatDefaultsLast => '新对话默认（上次选择）';
 
   @override

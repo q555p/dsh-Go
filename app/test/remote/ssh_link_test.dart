@@ -46,10 +46,12 @@ void main() {
     bool retryFirstOpen = true,
     SshSecrets secrets = const SshSecrets(password: 'pw'),
     StreamController<void>? kicks,
+    AttachTokenRefresher? refreshAttachToken,
   }) {
     final l = SshHostLink(
       config: config,
       loadSecrets: () async => secrets,
+      refreshAttachToken: refreshAttachToken,
       promptHostKey: prompt,
       pinHostKey: pin,
       transportFactory: server.connect,
@@ -292,6 +294,66 @@ void main() {
     expect(server.remote.launches, 0);
     expect(server.remote.pid, 500);
     expect(server.transports.expand((t) => t.scripts), isEmpty);
+  });
+
+  test('droidspaces attach-only refreshes a rotated token before login', () async {
+    server.remote.pid = 500;
+    SshTransport? seen;
+    var refreshes = 0;
+    final config = sampleSsh.copyWith(
+      name: 'Droidspaces · debian13',
+      host: '127.0.0.1',
+      user: 'root',
+      dshMode: SshDshMode.attachOnly,
+      remotePort: server.remote.port,
+      hostKeyType: () => sampleSsh.hostKeyType,
+      hostKeyFingerprint: () => sampleSsh.hostKeyFingerprint,
+      droidspacesContainer: () => 'debian13',
+    );
+    final l = link(
+      config: config,
+      secrets: const SshSecrets(password: 'pw', attachToken: 'stale-token'),
+      refreshAttachToken: (transport) async {
+        refreshes++;
+        seen = transport;
+        return 'current-token';
+      },
+    );
+    await l.open();
+    expect(refreshes, 1);
+    expect(seen, same(server.last));
+    expect(connector.calls.single.token, 'current-token');
+    expect(server.last.scripts, isEmpty, reason: 'the refresher owns any container command');
+  });
+
+  test('droidspaces attach-only falls back to the cached token when refresh fails', () async {
+    server.remote.pid = 500;
+    final config = sampleSsh.copyWith(
+      name: 'Droidspaces · debian13',
+      host: '127.0.0.1',
+      user: 'root',
+      dshMode: SshDshMode.attachOnly,
+      remotePort: server.remote.port,
+      hostKeyType: () => sampleSsh.hostKeyType,
+      hostKeyFingerprint: () => sampleSsh.hostKeyFingerprint,
+      droidspacesContainer: () => 'debian13',
+    );
+    final l = link(
+      config: config,
+      secrets: const SshSecrets(password: 'pw', attachToken: 'cached-token'),
+      refreshAttachToken: (_) async => null,
+    );
+    await l.open();
+    expect(connector.calls.single.token, 'cached-token');
+    await l.close();
+
+    final throwing = link(
+      config: config,
+      secrets: const SshSecrets(password: 'pw', attachToken: 'cached-token'),
+      refreshAttachToken: (_) async => throw StateError('shell failed'),
+    );
+    await throwing.open();
+    expect(connector.calls.last.token, 'cached-token');
   });
 
   test('attach-only missing token fails without bootstrap', () async {

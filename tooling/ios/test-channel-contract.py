@@ -33,6 +33,7 @@ class SpeechChannelContract(unittest.TestCase):
             'dsh/companion_reminders', 'dsh/companion_maps', 'dsh/companion_embeddings',
             'dsh/companion/always_on', 'dsh/companion_screen/state', 'dsh/companion', 'dsh/phone/trace',
             'dsh/phone/settings_observing', 'dsh/windows', 'dsh/root', 'dsh/root/events',
+            'dsh/droidspaces',
         }
         self.assertFalse(dart_channels - ios_channels - exceptions,
                          sorted(dart_channels - ios_channels - exceptions))

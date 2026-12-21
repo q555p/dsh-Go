@@ -416,6 +416,8 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
 
     @Volatile private var logger: (String) -> Unit = {}
     @Volatile private var rootfs: File? = null
+    /** True when the loopback bridge is serving a Droidspaces container instead of a local engine launch. */
+    @Volatile private var containerBridgeActive = false
     @Volatile private var lastStatus: Map<String, Any?>? = null
     // Only the process-lifetime ticker capture lane reads or increments this value.
     private var statusRevision = 0L
@@ -673,6 +675,65 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         }
     }
 
+    /**
+     * Starts the phone bridge for a DSH engine running in a Droidspaces container.
+     * The container has its own rootfs, so its relay config is written through `su`;
+     * the host-side DSH App still owns accessibility, system APIs and confirmation UI.
+     */
+    fun startContainerBridge(container: String?): Boolean {
+        val name = container?.trim().orEmpty()
+        if (!Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$").matches(name)) {
+            logger("[dsh-app] phone control: invalid Droidspaces container name")
+            return false
+        }
+        return try {
+            val endpoint: PhoneGuest.Endpoint
+            synchronized(bridge) {
+                if (containerBridgeActive && bridge.listening) {
+                    endpoint = bridge.endpoint ?: return false
+                } else {
+                    stopBridge()
+                    rootfs = null
+                    tasks.clearStop()
+                    endpoint = bridge.start(withTcp = true, allowRoot = true)
+                    containerBridgeActive = true
+                }
+            }
+            val ok = writeContainerConfig(name, endpoint)
+            if (ok) {
+                logger("[dsh-app] phone control: container bridge ready for '$name' on 127.0.0.1:${endpoint.tcpPort}")
+            } else {
+                logger("[dsh-app] phone control: could not write bridge.json into container '$name'")
+            }
+            refreshScreenOff()
+            emitStatus()
+            ok
+        } catch (e: Exception) {
+            logger("[dsh-app] phone control: container bridge failed (${e.message})")
+            false
+        }
+    }
+
+    private fun writeContainerConfig(container: String, endpoint: PhoneGuest.Endpoint): Boolean {
+        val port = endpoint.tcpPort ?: return false
+        val json = PhoneGuest.config(PhoneGuest.Endpoint(null, port, endpoint.token))
+        val guestDir = "/var/lib/dsh-app/phone"
+        val guestPath = "$guestDir/bridge.json"
+        val script = "r=/data/local/Droidspaces/Containers/$container/rootfs; " +
+            "[ -d \"\$r\" ] || r=/mnt/Droidspaces/$container; " +
+            "[ -d \"\$r\" ] || exit 3; " +
+            "mkdir -p \"\$r$guestDir\" && chmod 755 \"\$r/var/lib/dsh-app\" \"\$r$guestDir\" 2>/dev/null || true; " +
+            "cat > \"\$r$guestPath\" && chmod 600 \"\$r$guestPath\""
+        val p = ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
+        p.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+        val ok = p.waitFor()
+        if (ok != 0) {
+            val out = runCatching { p.inputStream.bufferedReader().readText().trim() }.getOrDefault("")
+            if (out.isNotEmpty()) logger("[dsh-app] phone control: container bridge write: $out")
+        }
+        return ok == 0
+    }
+
     /** After the launch command was built: [mounted] false means this runtime's template had no `dsh web` to add the overlay to. */
     fun launched(mounted: Boolean) {
         if (mounted) return
@@ -717,7 +778,14 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     fun onEngineStopped() {
         tasks.invalidateOwners()
         retireSkills()
-        stopBridge()
+        if (containerBridgeActive) {
+            // A local engine shutdown must not tear down the phone bridge serving a
+            // Droidspaces host selected in the App; keep its loopback listener alive.
+            rootfs?.let { PhoneGuest.clearConfig(it) }
+            rootfs = null
+        } else {
+            stopBridge()
+        }
         core.worker.retire()
         tasks.endTask()
         emitStatus()
@@ -729,6 +797,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     }
 
     private fun stopBridge(stopTransport: Boolean = true) {
+        if (stopTransport) containerBridgeActive = false
         // The local Flutter channel survives a native launch reset, unlike the
         // old socket. Retire its captured approvals before resetting admission.
         synchronized(companionRunLock) { companionRunEpoch++ }
