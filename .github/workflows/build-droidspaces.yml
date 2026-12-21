@@ -32,8 +32,8 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin main
           git checkout --force FETCH_HEAD
-          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-overlay.tar.gz "https://aka.doubaocdn.com/s/VFqI8DVnGa"
-          echo "aa7512081f7ab0599fef54885b8b599c65448846db42d455733a23e73d4b7d55  /tmp/droidspaces-overlay.tar.gz" | sha256sum -c -
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/droidspaces-overlay.tar.gz "https://aka.doubaocdn.com/s/pwWj92vt9M"
+          echo "96c9ac2f6d27dffc749addf0a8b906442d5527511e854955e29133ea553ad328  /tmp/droidspaces-overlay.tar.gz" | sha256sum -c -
           tar -xzf /tmp/droidspaces-overlay.tar.gz -C .
           git status --short | head
 
@@ -136,16 +136,16 @@ jobs:
           notes=$(cat <<'NOTES'
           Custom arm64 side build based on upstream DSH Go v2.2.0 (9e3c1e2e), package io.github.ccch1mneyyy.dsh_app.test (app name DSH Go 测试), installs next to official DSH Go with the same fixed signing key.
 
-          Includes Droidspaces container integration: auto-scan and one-tap install of the patched DSH engine, direct connect for already-installed containers, reinstall and skip-setup options, optional desktop DSH launcher, optional Android phone control bridge (relay + phone patch), systemd unit fixes, and automatic container phone bridge startup from the App.
+          Includes Droidspaces container integration: auto-scan and one-tap install of the patched DSH engine, direct connect for already-installed containers, reinstall and skip-setup options, optional desktop DSH launcher, optional Android phone control bridge (relay + phone patch), systemd unit fixes, automatic container phone bridge startup from the App, and automatic refresh of the container DSH launch token before every login (fixes stale-token 401 after service restart or container reboot).
           NOTES
           )
-          tag="v2.2.0-droidspaces-r15"
+          tag="v2.2.0-droidspaces-r16"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/dsh-go-2.2.0-droidspaces-arm64.apk dist/dsh-go-2.2.0-droidspaces-arm64.apk.sha256 --clobber
-            gh release edit "$tag" --title "DSH Go 2.2.0 Droidspaces r15" --notes "$notes"
+            gh release edit "$tag" --title "DSH Go 2.2.0 Droidspaces r16" --notes "$notes"
           else
             gh release create "$tag" dist/dsh-go-2.2.0-droidspaces-arm64.apk dist/dsh-go-2.2.0-droidspaces-arm64.apk.sha256 \
-              --title "DSH Go 2.2.0 Droidspaces r15" --notes "$notes"
+              --title "DSH Go 2.2.0 Droidspaces r16" --notes "$notes"
           fi
           roll="droidspaces-build"
           if gh release view "$roll" >/dev/null 2>&1; then
