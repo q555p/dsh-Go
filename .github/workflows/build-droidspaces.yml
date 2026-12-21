@@ -113,10 +113,16 @@ jobs:
 
       - name: Build release APK
         run: |
-          set -euo pipefail
           df -h; free -m
-          bash tooling/build-apk.sh --release --side --no-companion --build-name 2.2.0-droidspaces
-          test -f app/build/app/outputs/flutter-apk/app-arm64-release.apk
+          for attempt in 1 2 3; do
+            if bash tooling/build-apk.sh --release --side --no-companion --build-name 2.2.0-droidspaces; then
+              test -f app/build/app/outputs/flutter-apk/app-arm64-release.apk
+              exit 0
+            fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "build attempt $attempt failed; retrying after transient network error..."
+            sleep 30
+          done
 
       - name: Publish release assets
         env:
